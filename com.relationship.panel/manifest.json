@@ -1,0 +1,32 @@
+{
+  "specVersion": 2,
+  "id": "com.relationship.panel",
+  "name": { "$t": "plugin.name" },
+  "version": "3.0.0-reborn.1",
+  "minAppVersion": "1.2.6",
+  "author": "sorrowmoil",
+  "description": { "$t": "plugin.description" },
+  "releaseNotes": { "$t": "plugin.releaseNotes" },
+  "localization": {
+    "defaultLocale": "zh-CN",
+    "resources": {
+      "zh-CN": "locales/zh-CN.json",
+      "en": "locales/en.json"
+    }
+  },
+  "permissions": [
+    "input",
+    "message",
+    "generate",
+    "variable"
+  ],
+  "contributes": {
+    "htmlFragments": [
+      {
+        "id": "rel-panel-v2",
+        "src": "panel2.html",
+        "mount": "/chat/body/end"
+      }
+    ]
+  }
+}
