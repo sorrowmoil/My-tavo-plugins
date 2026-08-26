@@ -1,7 +1,7 @@
 {
   "plugin.name": "角色资料面板 Reborn",
   "plugin.description": "在聊天中提供情报站、角色卡和世界书面板。可读取当前会话的角色与世界书资料，结合聊天上下文生成剧情状态摘要，并在新消息到达后自动刷新。入口位于最后一条消息的原生操作图标右侧。Reborn 是基于原插件制作的移植版与非官方维护版，不承诺长期维护。",
-  "plugin.releaseNotes": "Reborn v3：新增简体中文与英文国际化，面板界面和 AI 情报摘要会跟随插件当前语言。",
+  "plugin.releaseNotes": "Reborn v3 修正版：修复从旧版本升级后复用失效入口按钮，导致点击图标无法打开面板的问题。",
   "runtime.panel.title": "角色资料",
   "runtime.close": "关闭",
   "runtime.tab.status": "情报站",

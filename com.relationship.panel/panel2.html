@@ -2,10 +2,32 @@
 (function() {
   try {
     var doc = document;
-    var i18n = tavo.plugin.i18n;
-    function t(key, params) { return i18n.t(key, params); }
+    var i18n = tavo.plugin && tavo.plugin.i18n ? tavo.plugin.i18n : null;
+    var fallbackText = {
+      'runtime.panel.title': '\u89d2\u8272\u8d44\u6599', 'runtime.close': '\u5173\u95ed',
+      'runtime.tab.status': '\u60c5\u62a5\u7ad9', 'runtime.tab.card': '\u89d2\u8272\u5361', 'runtime.tab.lore': '\u4e16\u754c\u4e66',
+      'runtime.refresh': '\u5237\u65b0\u60c5\u62a5', 'runtime.empty.noCard': '\u672a\u68c0\u6d4b\u5230\u89d2\u8272\u5361',
+      'runtime.empty.card': '\u6682\u65e0\u89d2\u8272\u5361\u4fe1\u606f', 'runtime.empty.lore': '\u6682\u65e0\u4e16\u754c\u4e66\u6570\u636e',
+      'runtime.empty.character': '\u6682\u65e0\u89d2\u8272\u4fe1\u606f', 'runtime.card.opening': '\u5f00\u573a\u767d',
+      'runtime.loading.title': '\u60c5\u62a5\u751f\u6210\u4e2d...', 'runtime.loading.description': '\u6b63\u5728\u5206\u6790\u89d2\u8272\u548c\u5267\u60c5',
+      'runtime.loading.waiting': '\u7b49\u5f85\u5206\u6790...', 'runtime.loading.retrying': '\u91cd\u8bd5\u4e2d',
+      'runtime.toast.inserted': '\u5df2\u8f93\u5165 {name}', 'runtime.section.scene': '\u573a\u666f\u6982\u8ff0',
+      'runtime.section.characters': '\u89d2\u8272\u72b6\u6001', 'runtime.section.situation': '\u5f53\u524d\u5c40\u52bf',
+      'runtime.section.next': '\u4e0b\u4e00\u6b65', 'runtime.footer': '\u23f1{seconds}s \u00b7 \u65b0\u6d88\u606f\u81ea\u52a8\u5237\u65b0 \u00b7 \u70b9\u53f3\u4e0a\u89d2\u7684\u27f3\u624b\u52a8\u5237\u65b0',
+      'runtime.parseFailed': '\u89e3\u6790\u5931\u8d25', 'runtime.analysisFailed': '\u5206\u6790\u5931\u8d25',
+      'runtime.trigger.title': '\u89d2\u8272\u8d44\u6599', 'runtime.trigger.aria': '\u6253\u5f00\u89d2\u8272\u8d44\u6599\u9762\u677f',
+      'prompt.characterData': '\u5267\u60c5\u8d44\u6599\uff1a{name}\n\u6027\u683c\uff1a{personality}\n\u573a\u666f\uff1a{scenario}\n\n',
+      'prompt.summary': '\u6839\u636e\u4ee5\u4e0a\u8d44\u6599\u548c\u804a\u5929\u5185\u5bb9\uff0c\u4ece\u89d2\u8272\u89c6\u89d2\u5206\u6790\u5f53\u524d\u5267\u60c5\u72b6\u6001\u3002\u5173\u6ce8\u73af\u5883\u6c1b\u56f4\u3001\u89d2\u8272\u5904\u5883\u3001\u5173\u952e\u4e8b\u4ef6\u548c\u540e\u7eed\u8d70\u5411\u3002\u4e25\u683c\u8f93\u51fa JSON\uff1a{"scene":"\u573a\u666f\u6982\u8ff0","chars":[{"name":"\u89d2\u8272\u540d","status":"\u5904\u5883","mood":"\u60c5\u7eea","item":"\u5173\u952e\u7269\u54c1\u6216\u76ee\u6807"}],"situation":["\u91cd\u8981\u5c40\u52bf"],"next":"\u4e0b\u4e00\u6b65"}'
+    };
+    function t(key, params) {
+      var value = fallbackText[key] || key;
+      try { if (i18n && typeof i18n.t === 'function') value = i18n.t(key, params); } catch(e) { console.error('RelPanel i18n:', e); }
+      if (params) for (var name in params) value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(params[name]));
+      return value;
+    }
     var oldP = doc.getElementById('rel-pn'); if (oldP) oldP.remove();
     var oldS = doc.getElementById('rel-ss'); if (oldS) oldS.remove();
+    var oldButton = doc.getElementById('rel-tb'); if (oldButton) oldButton.remove();
 
     var css = doc.createElement('style'); css.id = 'rel-ss';
     css.textContent = 'div#rel-pn{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 40px));height:min(500px,calc(100vh - 120px));background:#1a1a1a;border:1px solid #333;border-radius:4px;z-index:9999999;flex-direction:column;font-family:"Courier New",monospace;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.5)}div#rel-pn.rel-open{display:flex}.rel-hd{padding:10px 12px;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}.rel-hd h3{margin:0;color:#fff;font-size:13px;font-weight:bold}.rel-tabs{display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;flex-shrink:0;border-bottom:1px solid #333;position:relative;touch-action:pan-x;scrollbar-width:none;-ms-overflow-style:none}.rel-tabs::-webkit-scrollbar{display:none}.rel-tab{padding:7px 12px;font-size:13px;color:#888;cursor:pointer;border-radius:2px 2px 0 0;white-space:nowrap;flex-shrink:0;transition:all .15s ease}.rel-tab:hover{color:#fff;background:#2a2a2a}.rel-tab.rel-active{color:#fff;background:#2a2a2a;font-weight:bold}.rel-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 10px 10px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}.rel-x{background:none;border:none;color:#888;font-size:16px;cursor:pointer;padding:0}.rel-x:hover{color:#fff}.rel-sec{background:#1a1a1a;border:1px solid #333;border-radius:4px;overflow:hidden;margin-bottom:8px}.rel-sec-hd{padding:8px 10px;border-bottom:1px solid #333;font-size:13px;font-weight:bold;color:#fff}.rel-sec-bd{padding:8px 10px;font-size:14px;line-height:1.7;overflow:hidden}.rel-pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0;font-size:14px;line-height:1.7;color:#e0e0e0;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;max-width:100%}.rel-empty{color:#888;text-align:center;padding:20px 0;font-size:12px}.rel-progress{color:#fff;text-align:center;padding}.rel-stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(99,102,241,.08);font-size:13px;color:#e0e0e0}.rel-stat:last-child{border-bottom:none}.rel-stat-lbl{color:#94a3b8}.rel-stat-val{color:#e0e0e0;font-weight:600}.rel-tog{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin-top:10px;background:#1a1a1a;border:1px solid #333;border-radius:10px;font-size:13px}.rel-tog-lbl{color:#94a3b8}.rel-tog-btn{padding:4px 12px;border-radius:12px;border:1px solid #333;background:transparent;color:#fff;font-size:12px;cursor:pointer}.rel-tog-btn:hover{background:#2a2a2a}.rel-tog-btn.on{background:#818cf8;color:#fff;border-color:#fff}.rel-info{font-size:11px;color:#888;text-align:right;padding:4px 0}.rel-sbox{width:100%;padding:8px 10px;background:#1a1a1a;border:1px solid rgba(99,102,241,.2);border-radius:8px;color:#e0e0e0;font-size:13px;outline:none;box-sizing:border-box;margin-bottom:8px}.rel-sbox:focus{border-color:#fff}.rel-sres{padding:8px 10px;border-bottom:1px solid rgba(99,102,241,.08);cursor:pointer}.rel-sres:hover{background:#2a2a2a;border-radius:6px}.rel-sres-role{font-size:11px;color:#888}.rel-sres-role.u{color:#fff}.rel-sres-role.c{color:#aaa}.rel-sres-txt{font-size:12.5px;color:#e0e0e0;line-height:1.5;margin-top:2px}.rel-sres em{color:#fff;font-style:normal;background:rgba(251,191,36,.15);padding:0 2px;border-radius:2px}.ri-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}.ri-r:last-child{border-bottom:none}.ri-n{font-size:14px;font-weight:bold;color:#4fc3f7;min-width:36px}.ri-g{font-size:12px;color:#aaa;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:3px}.ri-bi{font-size:12px;color:#94a3b8;padding:2px 0 2px 12px;line-height:1.6}.ri-l{font-size:12px;color:#ccc;padding:2px 0 2px 12px;line-height:1.6}.ri-t{font-size:13px;color:#e0e0e0;line-height:1.7;padding:2px 0}.ri-sh{font-size:13px;color:#fff;font-weight:600;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:4px}.ri-s{margin-bottom:10px}.rel-rf{background:none;border:none;color:#888;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:3px;margin-left:auto}.rel-rf:hover{color:#fff;background:rgba(255,255,255,0.08)}#rel-bar{position:fixed;left:20px;bottom:130px;z-index:9999999;display:flex;align-items:center;justify-content:center}#rel-fb{background:#1a1a1a;border:1px solid #333;border-radius:50%;width:44px;height:44px;font-size:20px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}#rel-fb:hover{background:#2a2a2a}';
@@ -61,7 +83,7 @@
       if (pn.classList.contains('rel-open')) { saveScroll(); pn.classList.remove('rel-open'); return; }
       var cyoaP = doc.getElementById('cyoa-pn');
       if (cyoaP && cyoaP.style.display === 'flex') cyoaP.style.display = 'none';
-      pn.classList.add('rel-open'); render();
+      pn.classList.add('rel-open'); render().catch(function(e) { console.error('RelPanel render:', e); });
       for (var ci = 0; ci < state.chars.length; ci++) { if (!state.chars[ci]._summary) startSceneSummary(state.chars); break; }
       setTimeout(restoreScroll, 50);
     }
@@ -562,7 +584,7 @@
     });
     triggerObserver.observe(doc.body, { childList: true, subtree: true });
     setInterval(ensureTriggerButton, 10000);
-    i18n.onChange(function() {
+    if (i18n && typeof i18n.onChange === 'function') i18n.onChange(function() {
       state._summarySeq++;
       state._pendingGen = {};
       state._cachedSummary = null;

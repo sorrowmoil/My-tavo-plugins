@@ -2,7 +2,7 @@
   "specVersion": 2,
   "id": "com.relationship.panel",
   "name": { "$t": "plugin.name" },
-  "version": "3.0.0-reborn.1",
+  "version": "3.0.0-reborn.2",
   "minAppVersion": "1.2.6",
   "author": "sorrowmoil",
   "description": { "$t": "plugin.description" },

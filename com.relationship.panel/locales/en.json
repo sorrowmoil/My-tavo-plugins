@@ -1,7 +1,7 @@
 {
   "plugin.name": "Character Info Panel Reborn",
   "plugin.description": "Adds an intelligence dashboard, character card viewer, and lorebook viewer to chats. It reads the active characters and lorebooks, generates a story-state summary from the conversation, and refreshes after new messages. The trigger appears to the right of the native actions under the latest message. Reborn is an unofficial port and maintenance fork of the original plugin, with no promise of long-term maintenance.",
-  "plugin.releaseNotes": "Reborn v3: adds Simplified Chinese and English localization. The panel UI and AI-generated intelligence summary now follow the active plugin language.",
+  "plugin.releaseNotes": "Reborn v3 hotfix: replaces a stale trigger left by an older version so tapping the icon opens the current panel correctly after an upgrade.",
   "runtime.panel.title": "Character Info",
   "runtime.close": "Close",
   "runtime.tab.status": "Intel",
