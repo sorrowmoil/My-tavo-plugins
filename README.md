@@ -19,12 +19,12 @@
 
 ## 📂 插件总览
 
-| 目录 | 插件名称 | 插件 ID | 性质 | 核心功能 |
-| :--- | :--- | :--- | :--- | :--- |
-| [`com.relationship.panel`](./com.relationship.panel) | **角色资料面板 Reborn** | `com.relationship.panel` | 非官方移植 | 面向 Tavo 1.2.7+ 的角色资料 / 关系面板重植版 |
-| [`cyoa-v1.10.0`](./cyoa-v1.10.0) | **剧情选择器 Reborn** | `com.cyoa.choices` | 非官方移植 | 为聊天生成互动小说式行动选项与多维度分类 |
-| [`story-continuity-v1`](./story-continuity-v1) | **剧情档案** | `com.story.continuity` | 重植增强版 | 长期剧情档案整理与生成前自动记忆注入 |
-| [`com.agent.inquiry`](./com.agent.inquiry) | **主动提问 · 续写增强** | `com.agent.inquiry` | 增强工具插件 | 仅在原生续写时引导 Agent 调用 `tavo_ask_user` 主动提问 |
+| 目录 | 插件名称 | 插件 ID | 当前版本 | 性质 | 核心功能 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [`com.relationship.panel`](./com.relationship.panel) | **角色资料面板 Reborn** | `com.relationship.panel` | `11.0.0-reborn.7` | 非官方移植 | 面向 Tavo 1.2.7+ 的角色资料 / 关系面板重植版 |
+| [`cyoa-v1.10.0`](./cyoa-v1.10.0) | **剧情选择器 Reborn** | `com.cyoa.choices` | `3.0.0-reborn.5` | 非官方移植 | 为聊天生成互动小说式行动选项与多维度分类 |
+| [`story-continuity-v1`](./story-continuity-v1) | **剧情档案** | `com.story.continuity` | `3.2.1` | 重植增强版 | 长期剧情档案整理与生成前自动记忆注入 |
+| [`com.agent.inquiry`](./com.agent.inquiry) | **主动提问 · 续写增强** | `com.agent.inquiry` | `0.2.1-beta.2` | 增强工具插件 | 仅在原生续写时引导 Agent 调用 `tavo_ask_user` 主动提问 |
 
 ---
 
@@ -32,7 +32,7 @@
 
 ### 1. 角色资料面板 Reborn
 
-- **目录：** [`com.relationship.panel`](./com.relationship.panel)
+- **目录：** [`com.relationship.panel`](./com.relationship.panel) · **ID：** `com.relationship.panel` · **版本：** `11.0.0-reborn.7`
 - **适配目标：** Tavo `1.2.7` 及更高版本（理论上兼容其他 `1.2.x` 版本，请自行测试）
 
 **说明与改动：**
@@ -122,7 +122,7 @@
 - **不干扰其他生成：** 普通发送、重新生成以及其他插件的独立生成不追加引导，也不会改写已保存消息。
 
 **使用前提与注意事项：**
-- 需开启 Tavo 的**「工具使用」**与**「高级渲染」**，并选择支持工具调用（Tool Calling）的模型接口。
+- 需开启 Tavo 的 <b>「工具使用」与「高级渲染」</b>，并选择支持工具调用（Tool Calling）的模型接口。
 - 开关与三档模式请在「主动提问」面板设置，保存为**全局设置**，对所有聊天生效（旧聊天配置将被忽略，升级后请重新设置一次；恢复默认将回到开启与情境判断）。
 - 每次附加的要求仅为提示引导，**并非强制 `tool_choice`**；公开接口不能保证模型必然调用 `tavo_ask_user`，插件也不会伪造工具调用。
 - 内置生成前设置读取超时保护（默认 `1500ms`），超时会跳过本次引导并保留原请求继续，不会阻塞生成。
@@ -142,8 +142,60 @@
 
 ---
 
+## ⚠️ 已知兼容性问题：Tavo 内置 Grok (xAI) 回答原生提问后报 HTTP 400
+
+> [!WARNING]
+> 在 **Tavo v1.9+** 中使用内置「**Grok（xAI）**」平台直连官方 `api.x.ai` 时，当模型触发原生 `tavo_ask_user` 提问并由用户提交回答后，后续模型请求可能失败并返回以下错误：
+> ```json
+> {
+>   "code": "400",
+>   "error": "Argument not supported: instructions and previous_response_id together"
+> }
+> ```
+
+### 问题原因与定位
+- **并非插件引起：** `主动提问 · 续写增强` 仅通过 Tavo 公开的 `generation:prepare` hook 在生成前追加最后一条用户文本引导，**不构造 HTTP 请求体，也不设置 `instructions` 或 `previous_response_id`**。插件只是提高了模型调用原生提问工具的频率，使该宿主适配问题更容易暴露。
+- **官方接口约束：** 根据 [xAI OpenAPI](https://docs.x.ai/openapi.json) 中 `ModelRequest.instructions` 的明确说明，`instructions` **不能与 `previous_response_id` 同时发送**（使用 `previous_response_id` 续接时，服务端会自动沿用上一条响应的系统提示）；[xAI 官方工具调用示例](https://docs.x.ai/developers/tools/function-calling.md) 在发送 `function_call_output` 与 `previous_response_id` 时也未重复传入 `instructions`。
+- **对比验证：** Gemini 类模型由于走不同协议，同类提问回答后可正常续写。
+
+### 用户端临时绕行方案（推荐先建独立测试连接）
+在 Tavo 主程序修复内置 xAI Responses 适配器之前，如果你需要使用非推理类 Grok 模型配合原生提问功能，请**不要修改原连接或全局默认**，可按以下方式另建一个独立测试连接：
+
+1. 在 Tavo 中选择 **[自定义（OpenAI 协议）](https://docs.tavoai.dev/cn/guides/api-setting/get-key/openai-protocol/)** 新建连接（例如命名为 `Grok-交互兼容测试`）。
+2. **基础地址：** `https://api.x.ai/v1`（官方地址），密钥仅在本地设备填写。
+3. **协议：** 选择 **Chat Completions**（确保请求走 `/v1/chat/completions` 而非 `/v1/responses`）。
+4. **模型 ID：** 从原配置或 [xAI 模型列表](https://docs.x.ai/developers/models/grok-4.20-0309-non-reasoning.md) 填写实际模型 ID（如 `grok-4.20-0309-non-reasoning`，勿用连接名称代替）。
+5. 仅在备份测试聊天中切换为该连接进行测试。
+
+> [!NOTE]
+> 该绕行配置已在用户设备上反馈配合 `主动提问 · 续写增强` 可正常完成回答后的续写；但根据 [xAI 最佳实践](https://docs.x.ai/developers/model-capabilities/text/best-practices.md)，xAI 优先推荐 Responses（尤其针对推理模型），因此 Chat Completions 仅作为当前 **non-reasoning 场景的临时兼容验证**，长期仍需 Tavo 主程序修复内置 xAI 适配器。
+
+<details>
+<summary>🔧 给 Tavo 主程序开发者的 xAI Responses 修复参考要点</summary>
+
+仅需修改 Tavo 内置 xAI `/v1/responses` 请求构造与工具结果续接路径，切勿全局删除 OpenAI / Gemini 等其他适配器的 `instructions`：
+
+1. **首轮请求：** 保留原系统设定及 `instructions`，并记录本轮实际采用的指令快照。
+2. **设定未变时的工具续接：** 若使用 `previous_response_id`，且确认当前指令与上一响应继承内容完全一致，省略重复的 `instructions`，保留 `previous_response_id`、真实 `call_id`、全部 `function_call_output`、`tools` 与模型参数；不要重新提问或重复执行工具。
+3. **设定已变化时的重放：** 不可静默丢弃新设定，也**不可只删除 `previous_response_id` 后发送孤立的工具回答**。应改为不带 `previous_response_id` 的完整上下文重放，按顺序保留必要的历史输入、模型输出、`function_call`、`function_call_output` 及必要的 `reasoning` 项。
+4. **流式与非流式同步检查：** 确保两条路径均遵循上述规则，避免仅修复其中一个分支。
+
+</details>
+
+---
+
 ## 📦 安装方式
 
+### 方式一：直接下载 `.tpg` 安装包（推荐）
+1. 前往本仓库右侧的 **Releases** 页面，按需下载对应插件的 `.tpg` 文件：
+   - **角色资料面板 Reborn：** `com.relationship.panel-11.0.0-reborn.7.tpg`
+   - **剧情选择器 Reborn：** `com.cyoa.choices-3.0.0-reborn.5.tpg`
+   - **剧情档案：** `com.story.continuity-3.2.1.tpg`
+   - **主动提问 · 续写增强：** `com.agent.inquiry-0.2.1-beta.2.tpg`
+2. 在 Tavo 插件管理中导入 `.tpg` 文件并启用对应插件。
+3. 按各插件说明开启「高级渲染」或「工具使用」。
+
+### 方式二：从源码目录安装
 1. 下载本仓库（`Code -> Download ZIP` 或 `git clone`）。
 2. 根据需要选择对应的插件文件夹导入/放入 Tavo 插件目录：
    - `com.relationship.panel`
