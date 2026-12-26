@@ -1,12 +1,19 @@
 {
   "specVersion": 2,
   "id": "com.relationship.panel",
-  "name": { "$t": "plugin.name" },
-  "version": "3.0.0-reborn.2",
-  "minAppVersion": "1.2.6",
+  "name": {
+    "$t": "plugin.name"
+  },
+  "version": "11.0.0-reborn.6",
+  "minAppVersion": "1.2.7",
   "author": "sorrowmoil",
-  "description": { "$t": "plugin.description" },
-  "releaseNotes": { "$t": "plugin.releaseNotes" },
+  "description": {
+    "$t": "plugin.description"
+  },
+  "releaseNotes": {
+    "$t": "plugin.releaseNotes"
+  },
+  "cover": "1.png",
   "localization": {
     "defaultLocale": "zh-CN",
     "resources": {

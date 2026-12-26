@@ -2,6 +2,14 @@
 (function() {
   try {
     var doc = document;
+    if (typeof doc.__relPanelCleanup === 'function') try { doc.__relPanelCleanup(); } catch(e) {}
+    var cleanupFns = []; var disposed = false;
+    function addCleanup(fn) { cleanupFns.push(fn); }
+    doc.__relPanelCleanup = function() {
+      disposed = true;
+      for (var cleanupIndex = cleanupFns.length - 1; cleanupIndex >= 0; cleanupIndex--) try { cleanupFns[cleanupIndex](); } catch(e) {}
+      cleanupFns = [];
+    };
     var i18n = tavo.plugin && tavo.plugin.i18n ? tavo.plugin.i18n : null;
     var fallbackText = {
       'runtime.panel.title': '\u89d2\u8272\u8d44\u6599', 'runtime.close': '\u5173\u95ed',
@@ -15,55 +23,114 @@
       'runtime.section.characters': '\u89d2\u8272\u72b6\u6001', 'runtime.section.situation': '\u5f53\u524d\u5c40\u52bf',
       'runtime.section.next': '\u4e0b\u4e00\u6b65', 'runtime.footer': '\u23f1{seconds}s \u00b7 \u65b0\u6d88\u606f\u81ea\u52a8\u5237\u65b0 \u00b7 \u70b9\u53f3\u4e0a\u89d2\u7684\u27f3\u624b\u52a8\u5237\u65b0',
       'runtime.parseFailed': '\u89e3\u6790\u5931\u8d25', 'runtime.analysisFailed': '\u5206\u6790\u5931\u8d25',
+      'runtime.error.code': '\u9519\u8bef\u4ee3\u7801', 'runtime.error.reason': '\u539f\u56e0', 'runtime.error.retryable': '\u53ef\u91cd\u8bd5', 'runtime.error.yes': '\u662f', 'runtime.error.no': '\u5426',
+      'runtime.fault.timeout': '\u6a21\u578b\u54cd\u5e94\u8d85\u65f6', 'runtime.fault.parse': '\u6a21\u578b\u8fd4\u56de\u5185\u5bb9\u65e0\u6cd5\u89e3\u6790', 'runtime.fault.rate': '\u8bf7\u6c42\u8fc7\u4e8e\u9891\u7e41\u6216\u5df2\u88ab\u9650\u6d41', 'runtime.fault.empty': '\u6a21\u578b\u672a\u8fd4\u56de\u53ef\u7528\u5185\u5bb9', 'runtime.fault.unknown': '\u53d1\u751f\u672a\u77e5\u9519\u8bef', 'runtime.fault.code': '\u6545\u969c\u7801\uff1a{code}',
       'runtime.trigger.title': '\u89d2\u8272\u8d44\u6599', 'runtime.trigger.aria': '\u6253\u5f00\u89d2\u8272\u8d44\u6599\u9762\u677f',
+      'runtime.tab.intimacy': '\u4eb2\u5bc6\u5ea6', 'runtime.intimacy.affection': '\u597d\u611f\u5ea6',
+      'runtime.intimacy.lust': '\u60c5\u6b32\u5ea6', 'runtime.intimacy.charm': '\u8272\u6c14\u5ea6',
+      'runtime.intimacy.loading': '\u6b63\u5728\u5206\u6790\u89d2\u8272\u5173\u7cfb...',
+      'runtime.intimacy.empty': '\u6700\u8fd1\u5bf9\u8bdd\u4e2d\u672a\u8bc6\u522b\u5230\u51fa\u573a\u89d2\u8272',
+      'runtime.intimacy.failed': '\u4eb2\u5bc6\u5ea6\u5206\u6790\u5931\u8d25',
+      'runtime.intimacy.refresh': '\u5237\u65b0\u4eb2\u5bc6\u5ea6',
       'prompt.characterData': '\u5267\u60c5\u8d44\u6599\uff1a{name}\n\u6027\u683c\uff1a{personality}\n\u573a\u666f\uff1a{scenario}\n\n',
-      'prompt.summary': '\u6839\u636e\u4ee5\u4e0a\u8d44\u6599\u548c\u804a\u5929\u5185\u5bb9\uff0c\u4ece\u89d2\u8272\u89c6\u89d2\u5206\u6790\u5f53\u524d\u5267\u60c5\u72b6\u6001\u3002\u5173\u6ce8\u73af\u5883\u6c1b\u56f4\u3001\u89d2\u8272\u5904\u5883\u3001\u5173\u952e\u4e8b\u4ef6\u548c\u540e\u7eed\u8d70\u5411\u3002\u4e25\u683c\u8f93\u51fa JSON\uff1a{"scene":"\u573a\u666f\u6982\u8ff0","chars":[{"name":"\u89d2\u8272\u540d","status":"\u5904\u5883","mood":"\u60c5\u7eea","item":"\u5173\u952e\u7269\u54c1\u6216\u76ee\u6807"}],"situation":["\u91cd\u8981\u5c40\u52bf"],"next":"\u4e0b\u4e00\u6b65"}'
+      'prompt.summary': '\u6839\u636e\u4ee5\u4e0a\u8d44\u6599\u548c\u804a\u5929\u5185\u5bb9\uff0c\u4ece\u89d2\u8272\u89c6\u89d2\u5206\u6790\u5f53\u524d\u5267\u60c5\u72b6\u6001\u3002\u5173\u6ce8\u73af\u5883\u6c1b\u56f4\u3001\u89d2\u8272\u5904\u5883\u3001\u5173\u952e\u4e8b\u4ef6\u548c\u540e\u7eed\u8d70\u5411\u3002\u4e25\u683c\u8f93\u51fa JSON\uff1a{"scene":"\u573a\u666f\u6982\u8ff0","chars":[{"name":"\u89d2\u8272\u540d","status":"\u5904\u5883","mood":"\u60c5\u7eea","item":"\u5173\u952e\u7269\u54c1\u6216\u76ee\u6807"}],"situation":["\u91cd\u8981\u5c40\u52bf"],"next":"\u4e0b\u4e00\u6b65"}',
+      'prompt.intimacy': '\u6839\u636e\u89d2\u8d44\u6599\u4e0e\u8fd1\u671f\u5267\u60c5\uff0c\u5206\u6790\u5b9e\u9645\u51fa\u573a\u89d2\u8272\u5bf9 {{user}} \u7684\u5173\u7cfb\u3002\u5185\u90e8\u8d44\u6599\u53ea\u7528\u4e8e\u786e\u5b9a\u521d\u59cb\u503c\u548c\u5f53\u524d\u53d8\u5316\uff0c\u4e0d\u5f97\u5728\u53ef\u89c1\u7ed3\u679c\u4e2d\u63d0\u53ca\u3002characterId \u5fc5\u987b\u539f\u6837\u590d\u5236\u5185\u90e8\u8d44\u6599\u4e2d\u5bf9\u5e94\u89d2\u8272\u7684 id\u3002gender \u53ea\u80fd\u662f male\u3001female\u3001other \u6216 unknown\u3002affection \u53d6 -100 \u5230 100\uff1blust \u548c charm \u53d6 0 \u5230 100\u3002\u4ec5\u5305\u542b\u8fd1\u671f\u5267\u60c5\u4e2d\u5b9e\u9645\u51fa\u573a\u7684\u89d2\u8272\u3002relationSummary \u5fc5\u987b\u4f7f\u7528\u6c89\u6d78\u5f0f\u3001\u5267\u60c5\u5185\u7684\u81ea\u7136\u8bed\u8a00\uff0c\u53ea\u63cf\u8ff0\u89d2\u8272\u5f53\u524d\u5bf9 {{user}} \u7684\u6001\u5ea6\u3001\u884c\u4e3a\u503e\u5411\u6216\u5173\u7cfb\u53d8\u5316\u3002\u7981\u6b62\u63d0\u53ca\u89d2\u8272\u5361\u3001\u8bbe\u5b9a\u3001\u63d0\u793a\u8bcd\u3001\u7cfb\u7edf\u3001\u6a21\u578b\u3001AI\u3001\u5206\u6790\u3001\u804a\u5929\u8bb0\u5f55\u3001\u6700\u8fd1\u6d88\u606f\u3001\u6570\u503c\u3001\u6307\u6807\u3001JSON\u3001\u73a9\u5bb6\u6216\u8ba1\u7b97\u8fc7\u7a0b\uff1b\u4e0d\u8981\u89e3\u91ca\u6570\u503c\u6765\u6e90\uff0c\u4e0d\u8981\u590d\u8ff0\u80cc\u666f\u8d44\u6599\u3002\u4e25\u683c\u8f93\u51fa JSON\uff1a{"characters":[{"characterId":1,"name":"\u89d2\u8272\u540d","gender":"unknown","affection":0,"lust":0,"charm":0,"relationSummary":"\u6c89\u6d78\u5f0f\u5173\u7cfb\u7b80\u8ff0"}]}\n\u5185\u90e8\u89d2\u8272\u8d44\u6599\uff1a{cards}\n\u8fd1\u671f\u5267\u60c5\uff1a\n{recent}'
     };
+    fallbackText['runtime.intimacy.refreshHint'] = '\u77ed\u6309\u66f4\u65b0\u65b0\u6d88\u606f\uff0c\u957f\u6309\u91cd\u7f6e\u4eb2\u5bc6\u5ea6';
+    fallbackText['runtime.intimacy.reset'] = '\u5df2\u91cd\u7f6e\u5f53\u524d\u804a\u5929\u7684\u4eb2\u5bc6\u5ea6';
+    fallbackText['runtime.intimacy.noNew'] = '\u6682\u65e0\u9700\u8981\u66f4\u65b0\u7684\u65b0\u6d88\u606f';
+    fallbackText['runtime.intimacy.userMode'] = '\u5bf9\u7528\u6237';
+    fallbackText['runtime.intimacy.pairMode'] = '\u89d2\u8272\u95f4';
+    fallbackText['runtime.intimacy.pairEmpty'] = '\u8fd1\u671f\u5267\u60c5\u4e2d\u672a\u8bc6\u522b\u5230\u89d2\u8272\u95f4\u76f4\u63a5\u4e92\u52a8';
+    fallbackText['runtime.intimacy.pairLoading'] = '\u6b63\u5728\u5206\u6790\u89d2\u8272\u95f4\u5173\u7cfb...';
+    fallbackText['runtime.intimacy.pairReset'] = '\u5df2\u91cd\u7f6e\u5f53\u524d\u804a\u5929\u7684\u89d2\u8272\u95f4\u5173\u7cfb';
+    fallbackText['runtime.intimacy.filterFrom'] = '\u5173\u7cfb\u4e3b\u4f53';
+    fallbackText['runtime.intimacy.filterTo'] = '\u5173\u7cfb\u5bf9\u8c61';
+    fallbackText['runtime.intimacy.filterAll'] = '\u5168\u90e8';
+    fallbackText['prompt.intimacyDelta'] = '\u6839\u636e\u5c1a\u672a\u5206\u6790\u7684\u65b0\u5267\u60c5\uff0c\u66f4\u65b0\u89d2\u8272\u5bf9 {{user}} \u7684\u6301\u4e45\u5173\u7cfb\u3002\u5df2\u6709\u89d2\u8272\u53ea\u8fd4\u56de\u5c0f\u5e45\u589e\u91cf affectionDelta\u3001lustDelta\u3001charmDelta\uff0c\u901a\u5e38\u4e3a -8 \u5230 8\uff0c\u91cd\u5927\u5267\u60c5\u6700\u591a -15 \u5230 15\u3002\u9996\u6b21\u51fa\u73b0\u7684\u89d2\u8272\u8fd8\u9700\u8fd4\u56de initialAffection\u3001initialLust\u3001initialCharm\u3002characterId \u5fc5\u987b\u590d\u5236\u5185\u90e8\u8d44\u6599 id\uff1bgender \u53ea\u80fd\u4e3a male\u3001female\u3001other\u3001unknown\u3002relationSummary \u53ea\u63cf\u8ff0\u5267\u60c5\u5185\u7684\u5f53\u524d\u6001\u5ea6\u6216\u5173\u7cfb\u53d8\u5316\uff0c\u7981\u6b62\u63d0\u53ca\u540e\u53f0\u8d44\u6599\u3001\u5206\u6790\u3001\u6570\u503c\u6216\u8ba1\u7b97\u3002\u4e25\u683c\u8f93\u51fa JSON\uff1a{"characters":[{"characterId":1,"name":"\u89d2\u8272\u540d","gender":"unknown","affectionDelta":0,"lustDelta":0,"charmDelta":0,"initialAffection":0,"initialLust":0,"initialCharm":0,"relationSummary":"\u6c89\u6d78\u5f0f\u5173\u7cfb\u7b80\u8ff0"}]}\n\u5185\u90e8\u89d2\u8d44\u6599\uff1a{cards}\n\u5f53\u524d\u5b58\u6863\uff1a{saved}\n\u65b0\u5267\u60c5\uff1a\n{recent}';
+    fallbackText['prompt.pairIntimacy'] = '\u6839\u636e\u5185\u90e8\u89d2\u8d44\u6599\u548c\u8fd1\u671f\u5267\u60c5\uff0c\u53ea\u5206\u6790\u6709\u76f4\u63a5\u4e92\u52a8\u6216\u5171\u540c\u51fa\u573a\u7684\u89d2\u8272\u5bf9\u3002\u5173\u7cfb\u662f\u6709\u5411\u7684\uff0csource \u5bf9 target \u4e0e target \u5bf9 source \u5206\u5f00\u8f93\u51fa\u3002sourceGender \u53ea\u80fd\u4e3a male/female/other/unknown\uff1baffection -100..100\uff0clust/charm 0..100\uff1bsourceGender=male \u65f6 lust \u548c charm \u5fc5\u987b\u4e3a 0\u3002relationSummary \u53ea\u7528\u6c89\u6d78\u5f0f\u5267\u60c5\u5185\u8bed\u8a00\uff0c\u7981\u6b62\u63d0\u53ca\u5206\u6790\u3001\u6570\u503c\u548c\u540e\u53f0\u8d44\u6599\u3002\u4e25\u683c JSON\uff1a{"relations":[{"sourceCharacterId":1,"sourceName":"A","sourceGender":"unknown","targetCharacterId":2,"targetName":"B","affection":0,"lust":0,"charm":0,"relationSummary":"\u5173\u7cfb\u7b80\u8ff0"}]}\n\u89d2\u8d44\u6599\uff1a{cards}\n\u8fd1\u671f\u5267\u60c5\uff1a{recent}';
+    fallbackText['prompt.pairIntimacyDelta'] = '\u4ec5\u6839\u636e\u672a\u5904\u7406\u7684\u65b0\u5267\u60c5\uff0c\u66f4\u65b0\u6709\u76f4\u63a5\u4e92\u52a8\u6216\u5171\u540c\u51fa\u573a\u7684\u6709\u5411\u89d2\u8272\u5173\u7cfb\u3002\u5df2\u6709\u5173\u7cfb\u8fd4\u56de affectionDelta/lustDelta/charmDelta\uff08\u901a\u5e38 -8..8\uff0c\u6700\u5927 -15..15\uff09\uff1b\u65b0\u5173\u7cfb\u53e6\u8fd4\u56de initialAffection/initialLust/initialCharm\u3002relationSummary \u4ec5\u5199\u5267\u60c5\u5185\u5173\u7cfb\u53d8\u5316\u3002\u4e25\u683c JSON\uff1a{"relations":[{"sourceCharacterId":1,"sourceName":"A","sourceGender":"unknown","targetCharacterId":2,"targetName":"B","affectionDelta":0,"lustDelta":0,"charmDelta":0,"initialAffection":0,"initialLust":0,"initialCharm":0,"relationSummary":"\u5173\u7cfb\u7b80\u8ff0"}]}\n\u89d2\u8d44\u6599\uff1a{cards}\n\u5b58\u6863\uff1a{saved}\n\u65b0\u5267\u60c5\uff1a{recent}';
     function t(key, params) {
-      var value = fallbackText[key] || key;
-      try { if (i18n && typeof i18n.t === 'function') value = i18n.t(key, params); } catch(e) { console.error('RelPanel i18n:', e); }
-      if (params) for (var name in params) value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), String(params[name]));
+      var fallback = fallbackText[key] != null ? fallbackText[key] : key;
+      var value = fallback;
+      try { if (i18n && typeof i18n.t === 'function') { var translated = i18n.t(key, params); value = (translated == null || translated === key) ? fallback : translated; } } catch(e) { console.error('RelPanel i18n:', e); value = fallback; }
+      if (params && typeof value === 'string') for (var name in params) value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), (function(replacement) { return function() { return replacement; }; })(String(params[name])));
       return value;
     }
     var oldP = doc.getElementById('rel-pn'); if (oldP) oldP.remove();
     var oldS = doc.getElementById('rel-ss'); if (oldS) oldS.remove();
-    var oldButton = doc.getElementById('rel-tb'); if (oldButton) oldButton.remove();
+    var oldButtons = doc.querySelectorAll('#rel-tb, .rel-tb');
+    for (var oldButtonIndex = 0; oldButtonIndex < oldButtons.length; oldButtonIndex++) oldButtons[oldButtonIndex].remove();
 
     var css = doc.createElement('style'); css.id = 'rel-ss';
     css.textContent = 'div#rel-pn{display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(360px,calc(100vw - 40px));height:min(500px,calc(100vh - 120px));background:#1a1a1a;border:1px solid #333;border-radius:4px;z-index:9999999;flex-direction:column;font-family:"Courier New",monospace;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,.5)}div#rel-pn.rel-open{display:flex}.rel-hd{padding:10px 12px;border-bottom:1px solid #333;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}.rel-hd h3{margin:0;color:#fff;font-size:13px;font-weight:bold}.rel-tabs{display:flex;gap:4px;padding:8px 10px 0;overflow-x:auto;flex-shrink:0;border-bottom:1px solid #333;position:relative;touch-action:pan-x;scrollbar-width:none;-ms-overflow-style:none}.rel-tabs::-webkit-scrollbar{display:none}.rel-tab{padding:7px 12px;font-size:13px;color:#888;cursor:pointer;border-radius:2px 2px 0 0;white-space:nowrap;flex-shrink:0;transition:all .15s ease}.rel-tab:hover{color:#fff;background:#2a2a2a}.rel-tab.rel-active{color:#fff;background:#2a2a2a;font-weight:bold}.rel-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 10px 10px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}.rel-x{background:none;border:none;color:#888;font-size:16px;cursor:pointer;padding:0}.rel-x:hover{color:#fff}.rel-sec{background:#1a1a1a;border:1px solid #333;border-radius:4px;overflow:hidden;margin-bottom:8px}.rel-sec-hd{padding:8px 10px;border-bottom:1px solid #333;font-size:13px;font-weight:bold;color:#fff}.rel-sec-bd{padding:8px 10px;font-size:14px;line-height:1.7;overflow:hidden}.rel-pre{white-space:pre-wrap;word-break:break-word;font-family:inherit;margin:0;font-size:14px;line-height:1.7;color:#e0e0e0;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;max-width:100%}.rel-empty{color:#888;text-align:center;padding:20px 0;font-size:12px}.rel-progress{color:#fff;text-align:center;padding}.rel-stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(99,102,241,.08);font-size:13px;color:#e0e0e0}.rel-stat:last-child{border-bottom:none}.rel-stat-lbl{color:#94a3b8}.rel-stat-val{color:#e0e0e0;font-weight:600}.rel-tog{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;margin-top:10px;background:#1a1a1a;border:1px solid #333;border-radius:10px;font-size:13px}.rel-tog-lbl{color:#94a3b8}.rel-tog-btn{padding:4px 12px;border-radius:12px;border:1px solid #333;background:transparent;color:#fff;font-size:12px;cursor:pointer}.rel-tog-btn:hover{background:#2a2a2a}.rel-tog-btn.on{background:#818cf8;color:#fff;border-color:#fff}.rel-info{font-size:11px;color:#888;text-align:right;padding:4px 0}.rel-sbox{width:100%;padding:8px 10px;background:#1a1a1a;border:1px solid rgba(99,102,241,.2);border-radius:8px;color:#e0e0e0;font-size:13px;outline:none;box-sizing:border-box;margin-bottom:8px}.rel-sbox:focus{border-color:#fff}.rel-sres{padding:8px 10px;border-bottom:1px solid rgba(99,102,241,.08);cursor:pointer}.rel-sres:hover{background:#2a2a2a;border-radius:6px}.rel-sres-role{font-size:11px;color:#888}.rel-sres-role.u{color:#fff}.rel-sres-role.c{color:#aaa}.rel-sres-txt{font-size:12.5px;color:#e0e0e0;line-height:1.5;margin-top:2px}.rel-sres em{color:#fff;font-style:normal;background:rgba(251,191,36,.15);padding:0 2px;border-radius:2px}.ri-r{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04)}.ri-r:last-child{border-bottom:none}.ri-n{font-size:14px;font-weight:bold;color:#4fc3f7;min-width:36px}.ri-g{font-size:12px;color:#aaa;background:rgba(255,255,255,0.05);padding:1px 6px;border-radius:3px}.ri-bi{font-size:12px;color:#94a3b8;padding:2px 0 2px 12px;line-height:1.6}.ri-l{font-size:12px;color:#ccc;padding:2px 0 2px 12px;line-height:1.6}.ri-t{font-size:13px;color:#e0e0e0;line-height:1.7;padding:2px 0}.ri-sh{font-size:13px;color:#fff;font-weight:600;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:4px}.ri-s{margin-bottom:10px}.rel-rf{background:none;border:none;color:#888;font-size:13px;cursor:pointer;padding:6px 8px;border-radius:3px;margin-left:auto}.rel-rf:hover{color:#fff;background:rgba(255,255,255,0.08)}#rel-bar{position:fixed;left:20px;bottom:130px;z-index:9999999;display:flex;align-items:center;justify-content:center}#rel-fb{background:#1a1a1a;border:1px solid #333;border-radius:50%;width:44px;height:44px;font-size:20px;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.3)}#rel-fb:hover{background:#2a2a2a}';
+    css.textContent += '.rel-int-card{padding:15px 14px 13px;margin-bottom:12px;border:1px solid rgba(255,255,255,.075);border-radius:14px;background:linear-gradient(155deg,rgba(255,255,255,.072),rgba(255,255,255,.026));box-shadow:inset 0 1px 0 rgba(255,255,255,.075),0 8px 22px rgba(0,0,0,.14)}.rel-int-heading{display:flex;align-items:center;gap:10px;margin-bottom:14px}.rel-int-avatar{width:38px;height:38px;flex:0 0 38px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);box-shadow:0 2px 10px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.1)}.rel-int-avatar-fallback{display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.72);font-size:14px;font-weight:600}.rel-int-name{font-size:14px;font-weight:600;color:rgba(255,255,255,.94);letter-spacing:-.01em}.rel-metric{margin:13px 0}.rel-metric-head{display:flex;align-items:center;justify-content:space-between;color:rgba(255,255,255,.62);font-size:12px;margin-bottom:7px}.rel-metric-value{min-width:30px;padding:2px 7px;text-align:center;border-radius:7px;background:rgba(255,255,255,.07);color:rgba(255,255,255,.78);font-size:10px;font-weight:500;font-variant-numeric:tabular-nums;box-shadow:inset 0 .5px 0 rgba(255,255,255,.09)}.rel-metric-track{height:7px;position:relative;overflow:hidden;border-radius:999px;background:rgba(0,0,0,.32);box-shadow:inset 0 1px 2px rgba(0,0,0,.48),0 .5px 0 rgba(255,255,255,.055)}.rel-metric-track:before{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(255,255,255,.12),transparent 48%);pointer-events:none}.rel-metric-track.rel-bipolar:after{content:"";position:absolute;z-index:3;left:50%;top:1px;width:1px;height:5px;background:rgba(255,255,255,.24)}.rel-metric-fill{position:absolute;top:0;height:7px;border-radius:999px;transition:width .38s cubic-bezier(.22,.61,.36,1),left .38s cubic-bezier(.22,.61,.36,1);box-shadow:0 0 5px var(--rel-glow),inset 0 .5px rgba(255,255,255,.34);background-size:210% 100%;animation:relShimmer 8s ease-in-out infinite alternate}.rel-tone-affection{background-image:linear-gradient(100deg,#b91c2b 0%,#ff375f 42%,#ff8da2 51%,#ff375f 60%,#b91c2b 100%);--rel-glow:rgba(255,55,95,.32)}.rel-tone-lust{background-image:linear-gradient(100deg,#a61e62 0%,#ff5eaa 42%,#ffc0dd 51%,#ff5eaa 60%,#a61e62 100%);--rel-glow:rgba(255,94,170,.3)}.rel-tone-charm{background-image:linear-gradient(100deg,#a4a4a8 0%,#e5e5ea 42%,#fff 51%,#e5e5ea 60%,#a4a4a8 100%);--rel-glow:rgba(255,255,255,.26)}.rel-int-summary{font-size:11px;line-height:1.55;color:rgba(255,255,255,.43);margin-top:13px;padding-top:10px;border-top:1px solid rgba(255,255,255,.055)}@keyframes relShimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}@media (prefers-reduced-motion:reduce){.rel-metric-fill{animation:none!important;transition:none!important}}';
+    css.textContent += 'div#rel-pn{display:flex;opacity:0;visibility:hidden;pointer-events:none;scale:.975;transition:opacity .2s ease,scale .24s cubic-bezier(.22,.61,.36,1),visibility 0s linear .24s;border-radius:14px;background:linear-gradient(155deg,rgba(31,31,33,.96),rgba(18,18,20,.97));border-color:rgba(255,255,255,.1);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}div#rel-pn:not(.rel-open) .rel-metric-fill{animation-play-state:paused}div#rel-pn.rel-open{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:0s}div#rel-pn.rel-dragging{transition:none!important}.rel-hd{background:rgba(255,255,255,.025);border-color:rgba(255,255,255,.07)}.rel-tab,.rel-x,.rel-rf{transition:background-color .16s ease,color .16s ease,opacity .16s ease,transform .12s ease}.rel-tab:active,.rel-x:active,.rel-rf:active{transform:scale(.93)}.rel-tab.rel-active{background:rgba(255,255,255,.09);border-radius:7px 7px 0 0}.rel-body{animation:relViewIn .22s cubic-bezier(.22,.61,.36,1)}@keyframes relViewIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){div#rel-pn,.rel-tab,.rel-x,.rel-rf{transition:none!important}.rel-body{animation:none!important}}';
+    css.textContent += '.rel-int-mode{display:flex;padding:3px;margin:0 0 12px;border-radius:9px;background:rgba(255,255,255,.055);box-shadow:inset 0 .5px rgba(255,255,255,.07)}.rel-int-mode-btn{flex:1;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:rgba(255,255,255,.48);font:500 11px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transition:background .16s ease,color .16s ease,transform .12s ease}.rel-int-mode-btn:active{transform:scale(.97)}.rel-int-mode-btn.rel-active{background:rgba(255,255,255,.11);color:rgba(255,255,255,.92);box-shadow:0 1px 5px rgba(0,0,0,.16),inset 0 .5px rgba(255,255,255,.08)}.rel-pair-filters{display:flex;gap:7px;margin:-3px 0 11px}.rel-filter{position:relative;flex:1;min-width:0}.rel-filter-btn{width:100%;padding:6px 8px;border:0;border-radius:8px;background:rgba(255,255,255,.055);color:rgba(255,255,255,.64);font:500 10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rel-filter-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:12;padding:4px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:rgba(34,34,36,.97);box-shadow:0 12px 28px rgba(0,0,0,.38)}.rel-filter.rel-open .rel-filter-menu{display:block}.rel-filter-item{display:block;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:rgba(255,255,255,.7);font:500 10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:left}.rel-filter-item.rel-active{background:rgba(10,132,255,.22);color:#fff}.rel-pair-card{padding-bottom:10px}.rel-pair-toggle{cursor:pointer;outline:none}.rel-pair-heading{display:flex;align-items:center;gap:8px;margin-bottom:8px}.rel-pair-person{display:flex;align-items:center;gap:7px;min-width:0;flex:1}.rel-pair-person:last-child{flex-direction:row-reverse;text-align:right}.rel-pair-name{font-size:12px;font-weight:600;color:rgba(255,255,255,.9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rel-pair-arrow{color:rgba(255,255,255,.35);font-size:14px;flex:0 0 auto}.rel-pair-chevron{color:rgba(255,255,255,.3);font-size:9px;transition:transform .18s ease}.rel-pair-card.rel-expanded .rel-pair-chevron{transform:rotate(180deg)}.rel-pair-mini{display:flex;gap:5px;flex-wrap:wrap}.rel-mini-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;border-radius:999px;background:rgba(255,255,255,.055);color:rgba(255,255,255,.55);font-size:9px;font-variant-numeric:tabular-nums}.rel-mini-dot{width:5px;height:5px;border-radius:50%;background:var(--chip-color);box-shadow:0 0 5px var(--chip-color)}.rel-pair-details{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .22s ease,opacity .18s ease}.rel-pair-details-inner{overflow:hidden}.rel-pair-card.rel-expanded .rel-pair-details{grid-template-rows:1fr;opacity:1}.rel-pair-card.rel-expanded .rel-pair-details-inner{padding-top:5px}@media (prefers-reduced-motion:reduce){.rel-int-mode-btn,.rel-pair-chevron,.rel-pair-details{transition:none!important}}';
+    css.textContent += '.rel-error{margin:12px 0;padding:12px;border:1px solid rgba(255,99,99,.18);border-radius:11px;background:rgba(255,59,48,.07)}.rel-error-title{color:#ff8a82;font-size:13px;font-weight:650;margin-bottom:6px}.rel-error-message{color:rgba(255,255,255,.72);font-size:12px;line-height:1.5;word-break:break-word}.rel-error-meta{margin-top:8px;color:rgba(255,255,255,.42);font-size:10px;line-height:1.55;word-break:break-all}';
     doc.head.appendChild(css);
 
     var pn = doc.createElement('div'); pn.id = 'rel-pn'; doc.body.appendChild(pn);
-    var state = { chatId: null, chars: [], tab: 'status', _pendingGen: {}, _cachedSummary: null, _summarySeq: 0, _loadSeq: 0 };
-    doc.addEventListener('click', function(e) { if (pn.classList.contains('rel-open') && !pn.contains(e.target) && e.target.id !== 'rel-tb') { saveScroll(); pn.classList.remove('rel-open'); } });
-    pn.addEventListener('click', function(e) { var t = e.target; if (t.classList && t.classList.contains('rel-name')) { e.stopPropagation(); copyName(t.getAttribute('data-name')); } });
+    var INTIMACY_STORE_KEY = 'relIntimacyPersistentV1'; var PAIR_STORE_KEY = 'relPairIntimacyPersistentV1';
+    function chatStoreKey(base) { return base + ':' + String(state.chatId || 'unknown'); }
+    var state = { chatId: null, userName: '', chars: [], tab: 'status', _pendingGen: {}, _cachedSummary: null, _summarySeq: 0, _loadSeq: 0, _intimacyMode: 'user', _intimacy: null, _intimacySeq: 0, _pendingIntimacy: false, _intimacyError: null, _intimacyStore: null, _intimacyDirty: false, _pairIntimacy: null, _pairSeq: 0, _pendingPair: false, _pairError: null, _pairStore: null, _pairDirty: false, _pairFilterSource: '*', _pairFilterTarget: '*', _pairExpanded: {}, _longPressTimer: null };
+    var outsideClickHandler = function(e) { if (pn.classList.contains('rel-open') && !pn.contains(e.target) && !e.target.closest('.rel-tb')) { saveScroll(); pn.classList.remove('rel-open'); } };
+    doc.addEventListener('click', outsideClickHandler);
+    addCleanup(function() { doc.removeEventListener('click', outsideClickHandler); });
+    pn.addEventListener('click', function(e) {
+      var target = e.target;
+      if (!target.closest('.rel-filter')) { var filters = pn.querySelectorAll('.rel-filter.rel-open'); for (var i = 0; i < filters.length; i++) filters[i].classList.remove('rel-open'); }
+      if (target.classList && target.classList.contains('rel-name')) { e.stopPropagation(); copyName(target.getAttribute('data-name')); }
+    });
 
-    var lastChatId = null; var lastMsgCount = 0; var _genSeq = 0;
-    setInterval(async function() {
+    var lastChatId = null; var lastMsgCount = 0; var _genSeq = 0; var chatPollBusy = false;
+    var chatPollTimer = setInterval(async function() {
+      if (disposed || chatPollBusy) return;
+      chatPollBusy = true;
       try {
         var chat = await tavo.chat.current();
+        if (disposed) return;
         if (!chat || chat.id === lastChatId) {
           if (chat) {
+            var nextUserName = getChatUserName(chat);
+            if (nextUserName !== state.userName) {
+              state.userName = nextUserName;
+              if (pn.classList.contains('rel-open') && (state.tab === 'card' || state.tab === 'lore')) buildUI();
+            }
             var mc = await tavo.message.count();
+            if (disposed) return;
             if (mc > lastMsgCount && lastMsgCount > 0) refreshSummary();
             lastMsgCount = mc;
           }
           return;
         }
         var seq = ++_genSeq;
+        pn.classList.remove('rel-open');
         var loadSeq = ++state._loadSeq;
         state._summarySeq++;
+        state._intimacySeq++;
+        state._pairSeq++;
         state._cachedSummary = null;
         state._pendingGen = {};
+        state._intimacy = null;
+        state._pendingIntimacy = false;
+        state._intimacyError = false;
+        state._pairIntimacy = null;
+        state._pendingPair = false;
+        state._pairError = false;
+        state._pairStore = null;
+        state._pairDirty = false;
+        state._pairFilterSource = '*'; state._pairFilterTarget = '*'; state._pairExpanded = {};
         state._newMsgPending = false;
-        state.chatId = chat.id; state.chars = [];
+        state.chatId = chat.id; state.userName = getChatUserName(chat); state.chars = [];
         if (chat.characters) {
           for (var i = 0; i < chat.characters.length; i++) {
             var c = chat.characters[i]; var full = null;
             try { full = await tavo.character.get(c.id); } catch(e) {}
-            if (seq !== _genSeq || loadSeq !== state._loadSeq) return;
-            var p = { id: c.id, name: c.name, avatar: c.avatar||'', description: '', personality: '', scenario: '', creator_notes: '', first_mes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [], mes_example: '' };
+            if (disposed || seq !== _genSeq || loadSeq !== state._loadSeq) return;
+            var p = { id: c.id, name: c.name, macro_name: c.name, avatar: c.avatar||'', description: '', personality: '', scenario: '', creator_notes: '', first_mes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [], mes_example: '' };
             if (full) {
+              p.macro_name = full.nickname || c.name;
               p.description = full.description||''; p.personality = full.personality||''; p.scenario = full.scenario||'';
               p.creator_notes = full.creatorNotes||''; p.first_mes = full.firstMes||'';
               p.system_prompt = full.systemPrompt||''; p.post_history_instructions = full.postHistoryInstructions||'';
@@ -74,15 +141,20 @@
         }
         lastChatId = chat.id;
         lastMsgCount = await tavo.message.count();
+        if (disposed) return;
+        restoreIntimacyStore();
+        restorePairStore();
         startSceneSummary(state.chars);
         if (pn.classList.contains('rel-open')) render();
-      } catch(e) {}
+      } catch(e) {} finally { chatPollBusy = false; }
     }, 5000);
+    addCleanup(function() { clearInterval(chatPollTimer); });
 
     function toggle() {
       if (pn.classList.contains('rel-open')) { saveScroll(); pn.classList.remove('rel-open'); return; }
       var cyoaP = doc.getElementById('cyoa-pn');
-      if (cyoaP && cyoaP.style.display === 'flex') cyoaP.style.display = 'none';
+      if (typeof doc.__cyoaClose === 'function') doc.__cyoaClose();
+      else if (cyoaP) cyoaP.classList.remove('cyoa-open');
       pn.classList.add('rel-open'); render().catch(function(e) { console.error('RelPanel render:', e); });
       for (var ci = 0; ci < state.chars.length; ci++) { if (!state.chars[ci]._summary) startSceneSummary(state.chars); break; }
       setTimeout(restoreScroll, 50);
@@ -93,15 +165,25 @@
       state._summarySeq++;
       delete state._pendingGen['scene'];
       state._cachedSummary = null;
+      state._intimacySeq++;
+      state._pendingIntimacy = false;
+      state._intimacyError = false;
+      state._intimacyDirty = true;
+      state._pairSeq++;
+      state._pendingPair = false;
+      state._pairError = false;
+      state._pairDirty = true;
       for (var i = 0; i < state.chars.length; i++) state.chars[i]._summary = null;
       startSceneSummary(state.chars, true);
       if (pn.classList.contains('rel-open') && state.tab === 'status') buildUI();
+      if (pn.classList.contains('rel-open') && state.tab === 'intimacy') buildUI();
     }
 
     async function loadData() {
       try {
         var loadSeq = ++state._loadSeq;
         var chat = await tavo.chat.current();
+        if (disposed) return;
         if (!chat || loadSeq !== state._loadSeq) return false;
         var chatChanged = state.chatId !== chat.id;
         var chars = [];
@@ -110,8 +192,9 @@
             var c = chat.characters[i]; var full = null;
             try { full = await tavo.character.get(c.id); } catch(e) {}
             if (loadSeq !== state._loadSeq) return false;
-            var p = { id: c.id, name: c.name, avatar: c.avatar||'', description: '', personality: '', scenario: '', creator_notes: '', first_mes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [], mes_example: '' };
+            var p = { id: c.id, name: c.name, macro_name: c.name, avatar: c.avatar||'', description: '', personality: '', scenario: '', creator_notes: '', first_mes: '', system_prompt: '', post_history_instructions: '', alternate_greetings: [], mes_example: '' };
             if (full) {
+              p.macro_name = full.nickname || c.name;
               p.description = full.description||'';
               p.personality = full.personality||'';
               p.scenario = full.scenario||'';
@@ -126,13 +209,31 @@
           }
         }
         if (loadSeq !== state._loadSeq) return false;
+        var activeChat = await tavo.chat.current();
+        if (disposed || !activeChat || activeChat.id !== chat.id || loadSeq !== state._loadSeq) return false;
         if (chatChanged) {
           state._summarySeq++;
+          state._intimacySeq++;
           state._pendingGen = {};
           state._cachedSummary = null;
+          state._intimacy = null;
+          state._pendingIntimacy = false;
+          state._intimacyError = false;
+          state._intimacyStore = null;
+          state._intimacyDirty = false;
+          state._pairSeq++;
+          state._pairIntimacy = null;
+          state._pendingPair = false;
+          state._pairError = false;
+          state._pairStore = null;
+          state._pairDirty = false;
+          state._pairFilterSource = '*'; state._pairFilterTarget = '*'; state._pairExpanded = {};
         }
         state.chatId = chat.id;
+        state.userName = getChatUserName(chat);
         state.chars = chars;
+        restoreIntimacyStore();
+        restorePairStore();
         lastChatId = chat.id;
         var savedTab = tavo.get('relTab', 'global');
         if (savedTab) state.tab = savedTab;
@@ -165,6 +266,26 @@
 
     function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
     function escAttr(s) { return escHtml(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+    // [PATCH] 故障码人性化映射/转义 - 2026-09-03
+    function relFault(err) {
+      var msg = String((err && (err.message || err.code)) || err || '').toLowerCase();
+      if (/timeout|timed ?out|abort|network|fetch|econn|socket|超时|网络/.test(msg)) return { code: 'REL_TIMEOUT', key: 'runtime.fault.timeout', retryable: true };
+      if (/json|parse|syntax|invalid|格式|解析|无法/.test(msg)) return { code: 'REL_PARSE', key: 'runtime.fault.parse', retryable: false };
+      if (/429|rate.?limit|quota|限流|频繁/.test(msg)) return { code: 'REL_RATE', key: 'runtime.fault.rate', retryable: true };
+      if (/empty|no content|未返回|空/.test(msg)) return { code: 'REL_EMPTY', key: 'runtime.fault.empty', retryable: false };
+      return { code: 'REL_UNKNOWN', key: 'runtime.fault.unknown', retryable: false };
+    }
+    function errorCardHtml(err, titleKey) {
+      var f = relFault(err);
+      var html = '<div class="rel-error">';
+      html += '<div class="rel-error-title">' + escHtml(t(titleKey || 'runtime.analysisFailed')) + '</div>';
+      html += '<div class="rel-error-message">' + escHtml(t(f.key)) + '</div>';
+      html += '<div class="rel-error-meta">' + escHtml(t('runtime.error.code')) + ': ' + escHtml(f.code) + ' · ' + escHtml(t('runtime.error.retryable')) + ': ' + escHtml(t(f.retryable ? 'runtime.error.yes' : 'runtime.error.no')) + '</div>';
+      html += '</div>';
+      return html;
+    }
+    // [/PATCH]
 
     function stripTemplate(s) {
       if (!s) return '';
@@ -203,6 +324,24 @@
       return s.trim();
     }
 
+    function getChatUserName(chat) {
+      if (chat) {
+        if (chat.persona && chat.persona.name) return String(chat.persona.name);
+        if (chat.userPersona && chat.userPersona.name) return String(chat.userPersona.name);
+        if (chat.user && chat.user.name) return String(chat.user.name);
+        if (chat.personaName) return String(chat.personaName);
+        if (chat.userName) return String(chat.userName);
+      }
+      return i18n && String(i18n.locale || '').toLowerCase().indexOf('zh') === 0 ? '\u7528\u6237' : 'User';
+    }
+
+    function expandDisplayMacros(text, charName, userName) {
+      var value = String(text || '');
+      var resolvedChar = charName || state.chars.map(function(ch) { return ch.macro_name || ch.name; }).filter(Boolean).join(' / ');
+      var resolvedUser = userName || state.userName || (i18n && String(i18n.locale || '').toLowerCase().indexOf('zh') === 0 ? '\u7528\u6237' : 'User');
+      return value.replace(/\{\{\s*char\s*\}\}/gi, resolvedChar).replace(/\{\{\s*user\s*\}\}/gi, resolvedUser);
+    }
+
     function makeClickable(content, names) {
       var html = escHtml(content);
       if (!names || names.length === 0) return html;
@@ -236,11 +375,16 @@
     }
 
     async function render() {
-      if (state.chars.length === 0) { await loadData(); }
+      var currentChat = null;
+      try { currentChat = await tavo.chat.current(); } catch(e) {}
+      if (!currentChat) return;
+      if (state.chars.length === 0 || state.chatId !== currentChat.id) { await loadData(); }
+      try { currentChat = await tavo.chat.current(); } catch(e) { return; }
+      if (!currentChat || state.chatId !== currentChat.id) return;
       buildUI();
     }
 
-    function setTab(t) { saveScroll(); state.tab = t; tavo.set('relTab', t, 'global'); buildUI(); setTimeout(restoreScroll, 50); }
+    function setTab(tabId) { saveScroll(); state.tab = tabId; tavo.set('relTab', tabId, 'global'); buildUI(); setTimeout(restoreScroll, 50); }
 
     function buildUI() {
       pn.innerHTML = '';
@@ -253,6 +397,7 @@
       var tabs = doc.createElement('div'); tabs.className = 'rel-tabs';
       var items = [
         { id: 'status', label: t('runtime.tab.status') },
+        { id: 'intimacy', label: t('runtime.tab.intimacy') },
         { id: 'card', label: t('runtime.tab.card') },
         { id: 'lore', label: t('runtime.tab.lore') }
       ];
@@ -263,9 +408,30 @@
         tabs.appendChild(tab);
       }
       var rf = doc.createElement('button'); rf.className = 'rel-rf'; rf.textContent = '\u27f3';
-      rf.title = t('runtime.refresh');
-      if (state.tab !== 'status') rf.style.display = 'none';
+      rf.title = state.tab === 'intimacy' ? t('runtime.intimacy.refreshHint') : t('runtime.refresh');
+      if (state.tab !== 'status' && state.tab !== 'intimacy') rf.style.display = 'none';
+      if (state._longPressTimer) { clearTimeout(state._longPressTimer); state._longPressTimer = null; }
+      var longPressTriggered = false;
+      rf.addEventListener('pointerdown', function(e) {
+        if (state.tab !== 'intimacy') return;
+        longPressTriggered = false;
+        var pressedChatId = state.chatId;
+        state._longPressTimer = setTimeout(async function() {
+          state._longPressTimer = null;
+          longPressTriggered = true;
+          try { var activeChat = await tavo.chat.current(); if (disposed || !activeChat || activeChat.id !== pressedChatId) return; } catch(e) { return; }
+          if (state._intimacyMode === 'pair') resetPairStore(); else resetIntimacyStore();
+        }, 800);
+      });
+      function cancelLongPress() { if (state._longPressTimer) { clearTimeout(state._longPressTimer); state._longPressTimer = null; } }
+      rf.addEventListener('pointerup', cancelLongPress); rf.addEventListener('pointercancel', cancelLongPress); rf.addEventListener('pointerleave', cancelLongPress);
+      rf.addEventListener('contextmenu', function(e) { if (state.tab === 'intimacy') e.preventDefault(); });
       rf.addEventListener('click', function(e) { e.stopPropagation();
+        if (state.tab === 'intimacy') {
+          if (longPressTriggered) { longPressTriggered = false; return; }
+          if (state._intimacyMode === 'pair') updatePersistentPair(); else updatePersistentIntimacy();
+          return;
+        }
         for (var ci = 0; ci < state.chars.length; ci++) { state.chars[ci]._summary = null; }
         state._cachedSummary = null; state._pendingGen = {}; if (state._timerId) { clearInterval(state._timerId); state._timerId = null; }
         if (state.tab === 'status') { buildUI(); startSceneSummary(state.chars); }
@@ -275,6 +441,7 @@
       var body = doc.createElement('div'); body.id = 'rel-body'; body.className = 'rel-body'; pn.appendChild(body);
       if (state.chars.length === 0) { body.innerHTML = '<div class="rel-empty">' + escHtml(t('runtime.empty.noCard')) + '</div>'; return; }
       if (state.tab === 'status') renderStatus(body);
+      else if (state.tab === 'intimacy') renderIntimacy(body);
       else if (state.tab === 'card') renderCharCard(body);
       else if (state.tab === 'lore') renderLore(body);
     }
@@ -283,11 +450,12 @@
       var text = '';
       for (var ci = 0; ci < state.chars.length; ci++) {
         var ch = state.chars[ci];
-        if (ch.description) { var c = formatText(ch.description); if (c) text += '\ud83d\udcdd ' + ch.name + '\n' + c + '\n\n'; }
-        if (ch.personality) { var c = formatText(ch.personality); if (c) text += '\ud83e\udde0 ' + ch.name + '\n' + c + '\n\n'; }
-        if (ch.scenario) { var c = formatText(ch.scenario); if (c) text += '\ud83c\udfad ' + ch.name + '\n' + c + '\n\n'; }
-        if (ch.creator_notes) { var c = formatText(ch.creator_notes); if (c) text += '\ud83d\udccb ' + ch.name + '\n' + c + '\n\n'; }
-        if (ch.first_mes) { var c = formatText(ch.first_mes.substring(0, 500)); if (c) text += '\ud83c\udfac ' + ch.name + ' ' + t('runtime.card.opening') + '\n' + c + '\n\n'; }
+        var macroName = ch.macro_name || ch.name;
+        if (ch.description) { var c = formatText(expandDisplayMacros(ch.description, macroName)); if (c) text += '\ud83d\udcdd ' + ch.name + '\n' + c + '\n\n'; }
+        if (ch.personality) { var c = formatText(expandDisplayMacros(ch.personality, macroName)); if (c) text += '\ud83e\udde0 ' + ch.name + '\n' + c + '\n\n'; }
+        if (ch.scenario) { var c = formatText(expandDisplayMacros(ch.scenario, macroName)); if (c) text += '\ud83c\udfad ' + ch.name + '\n' + c + '\n\n'; }
+        if (ch.creator_notes) { var c = formatText(expandDisplayMacros(ch.creator_notes, macroName)); if (c) text += '\ud83d\udccb ' + ch.name + '\n' + c + '\n\n'; }
+        if (ch.first_mes) { var c = formatText(expandDisplayMacros(ch.first_mes, macroName).substring(0, 500)); if (c) text += '\ud83c\udfac ' + ch.name + ' ' + t('runtime.card.opening') + '\n' + c + '\n\n'; }
       }
       if (!text) { body.innerHTML = '<div class="rel-empty">' + escHtml(t('runtime.empty.card')) + '</div>'; return; }
       var names = state.chars[0] ? getNames(state.chars[0]) : [];
@@ -297,15 +465,22 @@
 
     async function renderLore(body) {
       if (state.tab !== 'lore') return;
+      var renderChatId = state.chatId;
+      var renderUserName = state.userName;
+      var renderCharName = state.chars.map(function(ch) { return ch.macro_name || ch.name; }).filter(Boolean).join(' / ');
       var text = '';
+      var loreChatId = null;
       try {
         var chat = await tavo.chat.current();
+        loreChatId = chat && chat.id;
+        if (disposed || !chat || chat.id !== renderChatId) return;
         if (chat && chat.lorebooks && chat.lorebooks.length > 0) {
           for (var i = 0; i < chat.lorebooks.length; i++) {
             var ref = chat.lorebooks[i];
             if (!ref || !ref.id) continue;
             try {
               var lb = await tavo.lorebook.get(ref.id);
+              if (disposed || state.chatId !== renderChatId || state.tab !== 'lore') return;
               if (lb && lb.entries) {
                 for (var j = 0; j < lb.entries.length; j++) {
                   var entry = lb.entries[j];
@@ -313,13 +488,15 @@
                   for (var k in entry) {
                     if (typeof entry[k] === 'string' && entry[k].length > 5 && !/(identifier|id|name)/i.test(k)) { cts = entry[k]; break; }
                   }
-                  if (cts && cts.length > 5 && cts.indexOf('<%') < 0 && cts.indexOf('getvar') < 0 && cts.indexOf('setvar') < 0) text += cts + '\n\n';
+                  if (cts && cts.length > 5 && cts.indexOf('<%') < 0 && cts.indexOf('getvar') < 0 && cts.indexOf('setvar') < 0) text += expandDisplayMacros(cts, renderCharName, renderUserName) + '\n\n';
                 }
               }
             } catch(e) {}
           }
         }
       } catch(e) {}
+      try { var activeChat = await tavo.chat.current(); if (!activeChat || activeChat.id !== loreChatId || state.tab !== 'lore') return; } catch(e) { return; }
+      if (disposed || state.chatId !== renderChatId || state.tab !== 'lore' || !body.isConnected) return;
       if (text) {
         var names = state.chars[0] ? getNames(state.chars[0]) : [];
         var el = doc.createElement('div'); el.style.cssText = 'white-space:pre-wrap;line-height:1.8;font-size:14px;color:#e0e0e0;padding:8px';
@@ -392,10 +569,18 @@
 
     function formatSummary(result, dur) {
       var text = result.trim();
-      try { var data = JSON.parse(text); return jsonToHtml(data, dur); } catch(e) {}
+      try { var data = JSON.parse(text); if (isValidSummary(data)) return jsonToHtml(data, dur); } catch(e) {}
       var m = text.match(/\{[\s\S]*\}/);
-      if (m) { try { var data = JSON.parse(m[0]); return jsonToHtml(data, dur); } catch(e) {} }
+      if (m) { try { var data = JSON.parse(m[0]); if (isValidSummary(data)) return jsonToHtml(data, dur); } catch(e) {} }
       return mdToHtml(text, dur);
+    }
+
+    function isValidSummary(data) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+      if (data.chars != null && (!Array.isArray(data.chars) || data.chars.some(function(item) { return !item || typeof item !== 'object'; }))) return false;
+      if (data.situation != null && !Array.isArray(data.situation)) return false;
+      return typeof data.scene === 'string' || (Array.isArray(data.chars) && data.chars.length > 0) ||
+        (Array.isArray(data.situation) && data.situation.length > 0) || typeof data.next === 'string';
     }
 
     function jsonToHtml(data, dur) {
@@ -478,14 +663,15 @@
         prompt += t('prompt.characterData', { name: ch.name, personality: (ch.personality||'').substring(0, 80), scenario: (ch.scenario||'').substring(0, 50) });
       }
       prompt += t('prompt.summary');
-      var result = null;
+      var result = null; var lastErr = null;
       for (var attempt = 0; attempt < 2; attempt++) {
         try { result = await withTimeout(tavo.generate(prompt, {context:true}), 120000); break; } catch(e) {
+          lastErr = e;
           if (attempt === 0) { var retryEl = doc.getElementById('rel-summary-0'); if (retryEl) { var retryTitle = retryEl.querySelector('div'); if (retryTitle) retryTitle.textContent = t('runtime.loading.retrying'); } await new Promise(function(r) { setTimeout(r, 2000); }); }
         }
       }
       if (summarySeq !== state._summarySeq || summaryChatId !== state.chatId) return;
-      var summary = result ? formatSummary(result, Math.floor((Date.now() - startTime) / 1000)) : '<div style="color:#f88;font-size:12px">' + escHtml(t('runtime.analysisFailed')) + '</div>';
+      var summary = result ? formatSummary(result, Math.floor((Date.now() - startTime) / 1000)) : errorCardHtml(lastErr || { message: 'empty' }, 'runtime.analysisFailed');
       for (var ci = 0; ci < chars.length; ci++) chars[ci]._summary = summary;
       state._cachedSummary = summary;
       delete state._pendingGen['scene'];
@@ -508,6 +694,473 @@
       if (b) b.scrollTop = tavo.get('relScroll_' + state.chatId + '_' + state.tab, 'global') || 0;
     }
 
+    function restoreIntimacyStore() {
+      var saved = null;
+      try { saved = tavo.get(INTIMACY_STORE_KEY); } catch(e) {}
+      if (saved && saved.version === 1 && Array.isArray(saved.characters)) {
+        state._intimacyStore = saved;
+        state._intimacy = saved.characters.map(normalizeStoredIntimacy).filter(validCurrentUserIntimacy);
+      } else {
+        state._intimacyStore = null;
+        state._intimacy = null;
+      }
+      state._intimacyDirty = false;
+      state._intimacyError = false;
+    }
+
+    function normalizeStoredIntimacy(item) {
+      var gender = normalizeGender(item && item.gender);
+      return { characterId: item && item.characterId == null ? null : item.characterId, name: String(item && item.name || ''), gender: gender,
+        affection: clampNumber(item && item.affection, -100, 100), lust: clampNumber(item && item.lust, 0, 100), charm: clampNumber(item && item.charm, 0, 100),
+        relationSummary: String(item && item.relationSummary || '') };
+    }
+
+    function normalizeGender(value) {
+      var gender = String(value || 'unknown').toLowerCase();
+      if (['男', '男性', 'man', 'boy'].indexOf(gender) >= 0) gender = 'male';
+      else if (['女', '女性', 'woman', 'girl'].indexOf(gender) >= 0) gender = 'female';
+      if (['male', 'female', 'other', 'unknown'].indexOf(gender) < 0) gender = 'unknown';
+      return gender;
+    }
+
+    function clampNumber(value, min, max) { return Math.max(min, Math.min(max, Number(value) || 0)); }
+
+    function saveIntimacyStore(lastMessageId, lastMessageCount) {
+      state._intimacyStore = { version: 1, lastMessageId: lastMessageId == null ? null : lastMessageId, lastMessageCount: Number(lastMessageCount) || 0, characters: state._intimacy || [], updatedAt: new Date().toISOString() };
+      tavo.set(INTIMACY_STORE_KEY, state._intimacyStore);
+      state._intimacyDirty = false;
+    }
+
+    function messageKey(message, index) {
+      if (message && message.id != null) return String(message.id);
+      return null;
+    }
+
+    function formatRecentMessage(message) {
+      var speaker = message && message.role || 'user';
+      if (message && message.characterId != null) {
+        var character = findCharacterByIdOrName(message.characterId, '');
+        if (character) speaker = character.name;
+      } else if (speaker === 'user') speaker = state.userName || 'user';
+      return speaker + ': ' + String(message && message.content || '').slice(0, 500);
+    }
+
+    function resetIntimacyStore() {
+      state._intimacySeq++;
+      state._pendingIntimacy = false;
+      state._intimacyError = false;
+      state._intimacyStore = null;
+      state._intimacy = null;
+      state._intimacyDirty = false;
+      try { tavo.unset(INTIMACY_STORE_KEY); } catch(e) {}
+      showToast(t('runtime.intimacy.reset'));
+      if (pn.classList.contains('rel-open') && state.tab === 'intimacy') buildUI();
+    }
+
+    function restorePairStore() {
+      var saved = null; try { saved = tavo.get(chatStoreKey(PAIR_STORE_KEY)); } catch(e) {}
+      if (saved && saved.version === 1 && Array.isArray(saved.relations)) {
+        state._pairStore = saved;
+        state._pairIntimacy = saved.relations.map(normalizePairRelation).filter(validCurrentPairRelation);
+      } else { state._pairStore = null; state._pairIntimacy = null; }
+      state._pairDirty = false; state._pairError = false;
+    }
+
+    function normalizePairRelation(item) {
+      var sourceGender = normalizeGender(item && item.sourceGender);
+      return { sourceCharacterId: item && item.sourceCharacterId == null ? null : item.sourceCharacterId, sourceName: String(item && item.sourceName || ''), sourceGender: sourceGender,
+        targetCharacterId: item && item.targetCharacterId == null ? null : item.targetCharacterId, targetName: String(item && item.targetName || ''), affection: clampNumber(item && item.affection, -100, 100),
+        lust: sourceGender === 'male' ? 0 : clampNumber(item && item.lust, 0, 100), charm: sourceGender === 'male' ? 0 : clampNumber(item && item.charm, 0, 100), relationSummary: String(item && item.relationSummary || '') };
+    }
+
+    function validPairRelation(item) {
+      if (!item.sourceName || !item.targetName) return false;
+      if (item.sourceCharacterId != null && item.targetCharacterId != null) return String(item.sourceCharacterId) !== String(item.targetCharacterId);
+      return String(item.sourceName).trim().toLowerCase() !== String(item.targetName).trim().toLowerCase();
+    }
+
+    function savePairStore(lastMessageId, lastMessageCount) {
+      state._pairStore = { version: 1, lastMessageId: lastMessageId == null ? null : lastMessageId, lastMessageCount: Number(lastMessageCount) || 0, relations: state._pairIntimacy || [], updatedAt: new Date().toISOString() };
+      tavo.set(chatStoreKey(PAIR_STORE_KEY), state._pairStore); state._pairDirty = false;
+    }
+
+    function resetPairStore() {
+      state._pairSeq++; state._pendingPair = false; state._pairError = false; state._pairStore = null; state._pairIntimacy = null; state._pairDirty = false;
+      try { tavo.unset(chatStoreKey(PAIR_STORE_KEY)); } catch(e) {}
+      showToast(t('runtime.intimacy.pairReset')); if (pn.classList.contains('rel-open') && state.tab === 'intimacy') buildUI();
+    }
+
+    function renderIntimacy(body) {
+      body.innerHTML = '';
+      body.appendChild(makeIntimacyModeSwitch());
+      if (state._intimacyMode === 'pair') { renderPairIntimacy(body); return; }
+      if (state._intimacy !== null) {
+        if (state._intimacy.length) for (var i = 0; i < state._intimacy.length; i++) body.appendChild(makeIntimacyCard(state._intimacy[i]));
+        else if (state._intimacyError) { var errWrap = doc.createElement('div'); errWrap.innerHTML = errorCardHtml(state._intimacyError, 'runtime.analysisFailed'); body.appendChild(errWrap); }
+        else { var empty = doc.createElement('div'); empty.className = 'rel-empty'; empty.textContent = t('runtime.intimacy.empty'); body.appendChild(empty); }
+        return;
+      }
+      if (state._intimacyError) {
+        var errWrap = doc.createElement('div'); errWrap.innerHTML = errorCardHtml(state._intimacyError, 'runtime.analysisFailed'); body.appendChild(errWrap);
+        return;
+      }
+      var loading = doc.createElement('div'); loading.className = 'rel-empty';
+      loading.textContent = t('runtime.intimacy.loading');
+      body.appendChild(loading);
+      if (!state._pendingIntimacy) startIntimacyAnalysis(false);
+    }
+
+    function makeIntimacyModeSwitch() {
+      var control = doc.createElement('div'); control.className = 'rel-int-mode';
+      [{ id: 'user', key: 'runtime.intimacy.userMode' }, { id: 'pair', key: 'runtime.intimacy.pairMode' }].forEach(function(mode) {
+        var button = doc.createElement('button'); button.type = 'button'; button.className = 'rel-int-mode-btn' + (state._intimacyMode === mode.id ? ' rel-active' : '');
+        button.textContent = t(mode.key); button.addEventListener('click', function(e) { e.stopPropagation(); if (state._intimacyMode !== mode.id) { state._intimacyMode = mode.id; buildUI(); } }); control.appendChild(button);
+      });
+      return control;
+    }
+
+    function renderPairIntimacy(body) {
+      if (state.chars.length < 2) { var insufficient = doc.createElement('div'); insufficient.className = 'rel-empty'; insufficient.textContent = t('runtime.intimacy.pairEmpty'); body.appendChild(insufficient); return; }
+      body.appendChild(makePairFilters());
+      if (state._pairIntimacy !== null) {
+        var visibleRelations = state._pairIntimacy.filter(pairMatchesFilters);
+        if (visibleRelations.length) for (var i = 0; i < visibleRelations.length; i++) body.appendChild(makePairIntimacyCard(visibleRelations[i]));
+        else if (state._pairError) { var errWrap = doc.createElement('div'); errWrap.innerHTML = errorCardHtml(state._pairError, 'runtime.analysisFailed'); body.appendChild(errWrap); }
+        else { var empty = doc.createElement('div'); empty.className = 'rel-empty'; empty.textContent = t('runtime.intimacy.pairEmpty'); body.appendChild(empty); }
+        return;
+      }
+      if (state._pairError) {
+        var errWrap = doc.createElement('div'); errWrap.innerHTML = errorCardHtml(state._pairError, 'runtime.analysisFailed'); body.appendChild(errWrap);
+        return;
+      }
+      var loading = doc.createElement('div'); loading.className = 'rel-empty'; loading.textContent = t('runtime.intimacy.pairLoading'); body.appendChild(loading);
+      if (!state._pendingPair) startPairAnalysis(false);
+    }
+
+    function makePairFilters() {
+      var wrap = doc.createElement('div'); wrap.className = 'rel-pair-filters';
+      wrap.appendChild(makePairFilter('source', t('runtime.intimacy.filterFrom'), state._pairFilterSource));
+      wrap.appendChild(makePairFilter('target', t('runtime.intimacy.filterTo'), state._pairFilterTarget));
+      return wrap;
+    }
+
+    function makePairFilter(type, title, selected) {
+      var root = doc.createElement('div'); root.className = 'rel-filter';
+      var button = doc.createElement('button'); button.type = 'button'; button.className = 'rel-filter-btn'; button.textContent = title + ': ' + pairFilterLabel(selected); root.appendChild(button);
+      var menu = doc.createElement('div'); menu.className = 'rel-filter-menu';
+      [{ id: '*', name: t('runtime.intimacy.filterAll') }].concat(state.chars.map(function(ch) { return { id: String(ch.id), name: ch.name }; })).forEach(function(option) {
+        var item = doc.createElement('button'); item.type = 'button'; item.className = 'rel-filter-item' + (String(selected) === String(option.id) ? ' rel-active' : ''); item.textContent = option.name;
+        item.addEventListener('click', function(e) { e.stopPropagation(); if (type === 'source') state._pairFilterSource = option.id; else state._pairFilterTarget = option.id; buildUI(); }); menu.appendChild(item);
+      });
+      button.addEventListener('click', function(e) { e.stopPropagation(); var wasOpen = root.classList.contains('rel-open'); var open = pn.querySelectorAll('.rel-filter.rel-open'); for (var i = 0; i < open.length; i++) open[i].classList.remove('rel-open'); if (!wasOpen) root.classList.add('rel-open'); });
+      root.appendChild(menu); return root;
+    }
+
+    function pairFilterLabel(id) {
+      if (id === '*') return t('runtime.intimacy.filterAll');
+      var ch = findCharacterByIdOrName(id, ''); return ch ? ch.name : t('runtime.intimacy.filterAll');
+    }
+
+    function pairMatchesFilters(item) {
+      var source = findCharacterByIdOrName(item.sourceCharacterId, item.sourceName); var target = findCharacterByIdOrName(item.targetCharacterId, item.targetName);
+      return (state._pairFilterSource === '*' || (source && String(source.id) === String(state._pairFilterSource))) &&
+        (state._pairFilterTarget === '*' || (target && String(target.id) === String(state._pairFilterTarget)));
+    }
+
+    function makePairIntimacyCard(item) {
+      var pairKey = String(item.sourceCharacterId || item.sourceName) + '>' + String(item.targetCharacterId || item.targetName);
+      var expanded = !!state._pairExpanded[pairKey];
+      var card = doc.createElement('div'); card.className = 'rel-int-card rel-pair-card' + (expanded ? ' rel-expanded' : '');
+      var toggle = doc.createElement('div'); toggle.className = 'rel-pair-toggle'; toggle.tabIndex = 0;
+      toggle.setAttribute('role', 'button'); toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      var heading = doc.createElement('div'); heading.className = 'rel-pair-heading';
+      heading.appendChild(makePairPerson(item.sourceCharacterId, item.sourceName));
+      var arrow = doc.createElement('div'); arrow.className = 'rel-pair-arrow'; arrow.textContent = '\u2192'; heading.appendChild(arrow);
+      heading.appendChild(makePairPerson(item.targetCharacterId, item.targetName));
+      var chevron = doc.createElement('span'); chevron.className = 'rel-pair-chevron'; chevron.textContent = '\u25bc'; heading.appendChild(chevron); toggle.appendChild(heading);
+      var mini = doc.createElement('div'); mini.className = 'rel-pair-mini'; mini.appendChild(makeMiniChip(t('runtime.intimacy.affection'), item.affection, '#ff375f'));
+      if (item.sourceGender !== 'male') { mini.appendChild(makeMiniChip(t('runtime.intimacy.lust'), item.lust, '#ff5eaa')); mini.appendChild(makeMiniChip(t('runtime.intimacy.charm'), item.charm, '#e5e5ea')); }
+      toggle.appendChild(mini); card.appendChild(toggle);
+      function toggleExpanded() { state._pairExpanded[pairKey] = !state._pairExpanded[pairKey]; card.classList.toggle('rel-expanded', !!state._pairExpanded[pairKey]); toggle.setAttribute('aria-expanded', state._pairExpanded[pairKey] ? 'true' : 'false'); }
+      toggle.addEventListener('click', toggleExpanded); toggle.addEventListener('keydown', function(e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleExpanded(); } });
+      var details = doc.createElement('div'); details.className = 'rel-pair-details'; var inner = doc.createElement('div'); inner.className = 'rel-pair-details-inner';
+      inner.appendChild(makeMetric(t('runtime.intimacy.affection'), item.affection, -100, 100, 'affection', true));
+      if (item.sourceGender !== 'male') {
+        inner.appendChild(makeMetric(t('runtime.intimacy.lust'), item.lust, 0, 100, 'lust', false));
+        inner.appendChild(makeMetric(t('runtime.intimacy.charm'), item.charm, 0, 100, 'charm', false));
+      }
+      if (item.relationSummary) { var summary = doc.createElement('div'); summary.className = 'rel-int-summary'; summary.textContent = item.relationSummary; inner.appendChild(summary); }
+      details.appendChild(inner); card.appendChild(details);
+      return card;
+    }
+
+    function makeMiniChip(label, value, color) {
+      var chip = doc.createElement('span'); chip.className = 'rel-mini-chip';
+      var dot = doc.createElement('span'); dot.className = 'rel-mini-dot'; dot.style.setProperty('--chip-color', color); chip.appendChild(dot);
+      var text = doc.createElement('span'); text.textContent = label + ' ' + Math.round(Number(value) || 0); chip.appendChild(text); return chip;
+    }
+
+    function makePairPerson(characterId, name) {
+      var wrap = doc.createElement('div'); wrap.className = 'rel-pair-person'; var character = findCharacterByIdOrName(characterId, name);
+      var avatar = character && character.avatar ? doc.createElement('img') : doc.createElement('div'); avatar.className = 'rel-int-avatar' + (character && character.avatar ? '' : ' rel-int-avatar-fallback');
+      if (character && character.avatar) { avatar.src = character.avatar; avatar.alt = name || ''; avatar.addEventListener('error', function() { var fallback = doc.createElement('div'); fallback.className = 'rel-int-avatar rel-int-avatar-fallback'; fallback.textContent = String(name || '?').slice(0, 1); if (avatar.parentNode) avatar.parentNode.replaceChild(fallback, avatar); }); }
+      else avatar.textContent = String(name || '?').slice(0, 1);
+      var label = doc.createElement('div'); label.className = 'rel-pair-name'; label.textContent = name || ''; wrap.appendChild(avatar); wrap.appendChild(label); return wrap;
+    }
+
+    function findCharacterByIdOrName(id, name) {
+      if (id != null) for (var i = 0; i < state.chars.length; i++) if (String(state.chars[i].id) === String(id)) return state.chars[i];
+      var target = String(name || '').trim().toLowerCase(); for (var i = 0; i < state.chars.length; i++) if (String(state.chars[i].name || '').trim().toLowerCase() === target) return state.chars[i]; return null;
+    }
+
+    function validCurrentUserIntimacy(item) { return !!(item && item.name && findCharacterByIdOrName(item.characterId, item.name)); }
+
+    function makeIntimacyCard(item) {
+      var card = doc.createElement('div'); card.className = 'rel-int-card';
+      var heading = doc.createElement('div'); heading.className = 'rel-int-heading';
+      var character = findIntimacyCharacter(item);
+      var avatar = character && character.avatar ? doc.createElement('img') : doc.createElement('div');
+      avatar.className = 'rel-int-avatar' + (character && character.avatar ? '' : ' rel-int-avatar-fallback');
+      if (character && character.avatar) {
+        avatar.src = character.avatar; avatar.alt = item.name || '';
+        avatar.addEventListener('error', function() {
+          var fallback = doc.createElement('div'); fallback.className = 'rel-int-avatar rel-int-avatar-fallback'; fallback.textContent = (item.name || '?').slice(0, 1);
+          if (avatar.parentNode) avatar.parentNode.replaceChild(fallback, avatar);
+        });
+      } else { avatar.textContent = (item.name || '?').slice(0, 1); }
+      heading.appendChild(avatar);
+      var name = doc.createElement('div'); name.className = 'rel-int-name'; name.textContent = item.name || ''; heading.appendChild(name); card.appendChild(heading);
+      card.appendChild(makeMetric(t('runtime.intimacy.affection'), item.affection, -100, 100, 'affection', true));
+      if (item.gender !== 'male') {
+        card.appendChild(makeMetric(t('runtime.intimacy.lust'), item.lust, 0, 100, 'lust', false));
+        card.appendChild(makeMetric(t('runtime.intimacy.charm'), item.charm, 0, 100, 'charm', false));
+      }
+      if (item.relationSummary) { var summary = doc.createElement('div'); summary.className = 'rel-int-summary'; summary.textContent = item.relationSummary; card.appendChild(summary); }
+      return card;
+    }
+
+    function findIntimacyCharacter(item) {
+      if (item.characterId != null) {
+        for (var i = 0; i < state.chars.length; i++) if (String(state.chars[i].id) === String(item.characterId) && intimacyNameMatches(state.chars[i], item.name)) return state.chars[i];
+      }
+      var target = String(item.name || '').trim().toLowerCase();
+      if (!target) return null;
+      for (var i = 0; i < state.chars.length; i++) {
+        var ch = state.chars[i];
+        if (String(ch.name || '').trim().toLowerCase() === target) return ch;
+        var aliases = getNames(ch);
+        for (var j = 0; j < aliases.length; j++) if (String(aliases[j]).trim().toLowerCase() === target) return ch;
+      }
+      return null;
+    }
+
+    function intimacyNameMatches(ch, name) {
+      var target = String(name || '').trim().toLowerCase();
+      if (!target) return false;
+      if (String(ch.name || '').trim().toLowerCase() === target) return true;
+      var aliases = getNames(ch);
+      for (var i = 0; i < aliases.length; i++) if (String(aliases[i]).trim().toLowerCase() === target) return true;
+      return false;
+    }
+
+    function makeMetric(label, rawValue, min, max, tone, bipolar) {
+      var value = Math.max(min, Math.min(max, Number(rawValue) || 0));
+      var row = doc.createElement('div'); row.className = 'rel-metric';
+      var head = doc.createElement('div'); head.className = 'rel-metric-head';
+      var labelEl = doc.createElement('span'); labelEl.textContent = label; head.appendChild(labelEl);
+      var valueEl = doc.createElement('span'); valueEl.className = 'rel-metric-value'; valueEl.textContent = String(Math.round(value)); head.appendChild(valueEl); row.appendChild(head);
+      var track = doc.createElement('div'); track.className = 'rel-metric-track' + (bipolar ? ' rel-bipolar' : '');
+      var fill = doc.createElement('div'); fill.className = 'rel-metric-fill rel-tone-' + tone;
+      if (bipolar) {
+        fill.style.width = (Math.abs(value) / 2) + '%';
+        fill.style.left = value < 0 ? (50 - Math.abs(value) / 2) + '%' : '50%';
+      } else { fill.style.width = value + '%'; fill.style.left = '0'; }
+      track.appendChild(fill); row.appendChild(track); return row;
+    }
+
+    function updatePersistentIntimacy() {
+      if (state._pendingIntimacy) return;
+      startIntimacyAnalysis(!!state._intimacyStore);
+    }
+
+    async function startIntimacyAnalysis(incremental) {
+      if (state._pendingIntimacy || !state.chars.length) return;
+      var seq = ++state._intimacySeq; var chatId = state.chatId; state._pendingIntimacy = true; state._intimacyError = false;
+      var continueIncremental = false;
+      try {
+        var messages = await tavo.message.find([]);
+        if (seq !== state._intimacySeq || chatId !== state.chatId) return;
+        messages = messages || [];
+        var sourceMessages = messages.slice(-12);
+        if (incremental && state._intimacyStore) {
+          var lastId = state._intimacyStore.lastMessageId;
+          var lastIndex = -1;
+          if (lastId != null) for (var mi = messages.length - 1; mi >= 0; mi--) if (messageKey(messages[mi]) === String(lastId)) { lastIndex = mi; break; }
+          var savedCount = Number(state._intimacyStore.lastMessageCount) || 0;
+          if (lastId == null && savedCount <= messages.length) lastIndex = savedCount - 1;
+          if ((lastId != null && lastIndex < 0) || savedCount > messages.length) {
+            incremental = false;
+            state._intimacyStore = null;
+            sourceMessages = messages.slice(-12);
+          }
+          if (incremental) sourceMessages = messages.slice(lastIndex + 1, lastIndex + 21);
+          if (!sourceMessages.length) { state._intimacyDirty = false; showToast(t('runtime.intimacy.noNew')); return; }
+        }
+        var recent = sourceMessages.map(formatRecentMessage).join('\n');
+        var cards = state.chars.map(function(ch) {
+          return { id: ch.id, name: ch.name, description: (ch.description || '').slice(0, 800), personality: (ch.personality || '').slice(0, 500), scenario: (ch.scenario || '').slice(0, 400) };
+        });
+        var prompt = incremental ? t('prompt.intimacyDelta', { cards: JSON.stringify(cards), saved: JSON.stringify(state._intimacy || []), recent: recent }) : t('prompt.intimacy', { cards: JSON.stringify(cards), recent: recent });
+        var result = await withTimeout(tavo.generate(prompt, { context: true }), 120000);
+        if (seq !== state._intimacySeq || chatId !== state.chatId) return;
+        var activeChat = await tavo.chat.current();
+        if (disposed || !activeChat || activeChat.id !== chatId || seq !== state._intimacySeq) return;
+        var parsed = incremental ? mergeIntimacyDelta(result) : parseIntimacy(result);
+        if (parsed === null) throw new Error('Invalid intimacy response');
+        state._intimacy = parsed;
+        var processedMessage = sourceMessages[sourceMessages.length - 1];
+        var processedIndex = processedMessage ? messages.indexOf(processedMessage) : -1;
+        saveIntimacyStore(processedIndex >= 0 ? messageKey(processedMessage) : null, processedIndex + 1);
+        continueIncremental = incremental && processedIndex >= 0 && processedIndex + 1 < messages.length;
+      } catch(e) {
+        console.error('RelPanel intimacy:', e);
+        if (seq === state._intimacySeq && chatId === state.chatId) { if (!state._intimacyStore) state._intimacy = []; state._intimacyError = e; }
+      } finally {
+        var isCurrent = seq === state._intimacySeq && chatId === state.chatId;
+        if (isCurrent) state._pendingIntimacy = false;
+        if (isCurrent && continueIncremental) setTimeout(function() { if (!disposed && state.chatId === chatId) startIntimacyAnalysis(true); }, 0);
+        if (isCurrent && pn.classList.contains('rel-open') && state.tab === 'intimacy' && state._intimacyMode === 'user') buildUI();
+      }
+    }
+
+    function parseIntimacy(result) {
+      var text = String(result || '').trim(); var data = null;
+      try { data = JSON.parse(text); } catch(e) { var match = text.match(/\{[\s\S]*\}/); if (match) try { data = JSON.parse(match[0]); } catch(ignore) {} }
+      if (!data || !Array.isArray(data.characters)) return null;
+      var list = data.characters;
+      return list.map(function(item) {
+        var gender = String(item.gender || 'unknown').toLowerCase();
+        if (['男', '男性', 'man', 'boy'].indexOf(gender) >= 0) gender = 'male';
+        else if (['女', '女性', 'woman', 'girl'].indexOf(gender) >= 0) gender = 'female';
+        if (['male', 'female', 'other', 'unknown'].indexOf(gender) < 0) gender = 'unknown';
+        return { characterId: item.characterId == null ? null : item.characterId, name: String(item.name || ''), gender: gender, affection: Math.max(-100, Math.min(100, Number(item.affection) || 0)), lust: Math.max(0, Math.min(100, Number(item.lust) || 0)), charm: Math.max(0, Math.min(100, Number(item.charm) || 0)), relationSummary: String(item.relationSummary || '') };
+      }).filter(validCurrentUserIntimacy);
+    }
+
+    function mergeIntimacyDelta(result) {
+      var text = String(result || '').trim(); var data = null;
+      try { data = JSON.parse(text); } catch(e) { var match = text.match(/\{[\s\S]*\}/); if (match) try { data = JSON.parse(match[0]); } catch(ignore) {} }
+      if (!data || !Array.isArray(data.characters)) return null;
+      var merged = (state._intimacy || []).map(normalizeStoredIntimacy);
+      for (var i = 0; i < data.characters.length; i++) {
+        var delta = data.characters[i] || {}; var index = findStoredIntimacyIndex(merged, delta);
+        if (index < 0) {
+          merged.push({ characterId: delta.characterId == null ? null : delta.characterId, name: String(delta.name || ''), gender: normalizeGender(delta.gender),
+            affection: clampNumber(clampNumber(delta.initialAffection, -100, 100) + clampNumber(delta.affectionDelta, -15, 15), -100, 100),
+            lust: clampNumber(clampNumber(delta.initialLust, 0, 100) + clampNumber(delta.lustDelta, -15, 15), 0, 100),
+            charm: clampNumber(clampNumber(delta.initialCharm, 0, 100) + clampNumber(delta.charmDelta, -15, 15), 0, 100), relationSummary: String(delta.relationSummary || '') });
+        } else {
+          var current = merged[index];
+          current.affection = clampNumber(current.affection + clampNumber(delta.affectionDelta, -15, 15), -100, 100);
+          current.lust = clampNumber(current.lust + clampNumber(delta.lustDelta, -15, 15), 0, 100);
+          current.charm = clampNumber(current.charm + clampNumber(delta.charmDelta, -15, 15), 0, 100);
+          if (delta.gender) current.gender = normalizeGender(delta.gender);
+          if (delta.relationSummary) current.relationSummary = String(delta.relationSummary);
+        }
+      }
+      return merged.filter(validCurrentUserIntimacy);
+    }
+
+    function findStoredIntimacyIndex(items, candidate) {
+      var candidateName = String(candidate.name || '').trim().toLowerCase();
+      if (candidate.characterId != null) {
+        for (var idIndex = 0; idIndex < items.length; idIndex++) if (items[idIndex].characterId != null && String(candidate.characterId) === String(items[idIndex].characterId)) return idIndex;
+        return -1;
+      }
+      for (var i = 0; i < items.length; i++) {
+        var itemName = String(items[i].name || '').trim().toLowerCase();
+        if (candidateName && candidateName === itemName) return i;
+      }
+      return -1;
+    }
+
+    function updatePersistentPair() { if (!state._pendingPair) startPairAnalysis(!!state._pairStore); }
+
+    async function startPairAnalysis(incremental) {
+      if (state._pendingPair || state.chars.length < 2) return;
+      var seq = ++state._pairSeq; var chatId = state.chatId; state._pendingPair = true; state._pairError = false; var continueIncremental = false;
+      try {
+        var messages = await tavo.message.find([]); if (seq !== state._pairSeq || chatId !== state.chatId) return; messages = messages || [];
+        var sourceMessages = messages.slice(-12);
+        if (incremental && state._pairStore) {
+          var lastId = state._pairStore.lastMessageId; var lastIndex = -1;
+          if (lastId != null) for (var mi = messages.length - 1; mi >= 0; mi--) if (messageKey(messages[mi]) === String(lastId)) { lastIndex = mi; break; }
+          var savedCount = Number(state._pairStore.lastMessageCount) || 0;
+          if (lastId == null && savedCount <= messages.length) lastIndex = savedCount - 1;
+          if ((lastId != null && lastIndex < 0) || savedCount > messages.length) { incremental = false; state._pairStore = null; sourceMessages = messages.slice(-12); }
+          if (incremental) sourceMessages = messages.slice(lastIndex + 1, lastIndex + 21);
+          if (!sourceMessages.length) { state._pairDirty = false; showToast(t('runtime.intimacy.noNew')); return; }
+        }
+        var recent = sourceMessages.map(formatRecentMessage).join('\n');
+        var cards = state.chars.map(function(ch) { return { id: ch.id, name: ch.name, description: (ch.description || '').slice(0, 600), personality: (ch.personality || '').slice(0, 400), scenario: (ch.scenario || '').slice(0, 300) }; });
+        var prompt = incremental ? t('prompt.pairIntimacyDelta', { cards: JSON.stringify(cards), saved: JSON.stringify(state._pairIntimacy || []), recent: recent }) : t('prompt.pairIntimacy', { cards: JSON.stringify(cards), recent: recent });
+        var result = await withTimeout(tavo.generate(prompt, { context: true }), 120000); if (seq !== state._pairSeq || chatId !== state.chatId) return;
+        var activeChat = await tavo.chat.current(); if (disposed || !activeChat || activeChat.id !== chatId || seq !== state._pairSeq) return;
+        var parsed = incremental ? mergePairDelta(result) : parsePairRelations(result); if (parsed === null) throw new Error('Invalid pair intimacy response'); state._pairIntimacy = parsed;
+        var processed = sourceMessages[sourceMessages.length - 1]; var processedIndex = processed ? messages.indexOf(processed) : -1;
+        savePairStore(processedIndex >= 0 ? messageKey(processed) : null, processedIndex + 1); continueIncremental = incremental && processedIndex >= 0 && processedIndex + 1 < messages.length;
+      } catch(e) { console.error('RelPanel pair intimacy:', e); if (seq === state._pairSeq && chatId === state.chatId) { if (!state._pairStore) state._pairIntimacy = []; state._pairError = e; } }
+      finally {
+        var isCurrent = seq === state._pairSeq && chatId === state.chatId; if (isCurrent) state._pendingPair = false;
+        if (isCurrent && continueIncremental) setTimeout(function() { if (!disposed && state.chatId === chatId) startPairAnalysis(true); }, 0);
+        if (isCurrent && pn.classList.contains('rel-open') && state.tab === 'intimacy' && state._intimacyMode === 'pair') buildUI();
+      }
+    }
+
+    function parsePairRelations(result) {
+      var data = parseJsonObject(result); if (!data || !Array.isArray(data.relations)) return null;
+      return dedupePairRelations(data.relations.map(normalizePairRelation).filter(validCurrentPairRelation));
+    }
+
+    function parseJsonObject(result) {
+      var text = String(result || '').trim(); try { return JSON.parse(text); } catch(e) { var match = text.match(/\{[\s\S]*\}/); if (match) try { return JSON.parse(match[0]); } catch(ignore) {} } return null;
+    }
+
+    function mergePairDelta(result) {
+      var data = parseJsonObject(result); if (!data || !Array.isArray(data.relations)) return null;
+      var merged = (state._pairIntimacy || []).map(normalizePairRelation);
+      for (var i = 0; i < data.relations.length; i++) {
+        var delta = data.relations[i] || {}; var index = findPairIndex(merged, delta);
+        if (index < 0) merged.push(normalizePairRelation({ sourceCharacterId: delta.sourceCharacterId, sourceName: delta.sourceName, sourceGender: delta.sourceGender, targetCharacterId: delta.targetCharacterId, targetName: delta.targetName,
+          affection: clampNumber(delta.initialAffection, -100, 100) + clampNumber(delta.affectionDelta, -15, 15), lust: clampNumber(delta.initialLust, 0, 100) + clampNumber(delta.lustDelta, -15, 15), charm: clampNumber(delta.initialCharm, 0, 100) + clampNumber(delta.charmDelta, -15, 15), relationSummary: delta.relationSummary }));
+        else { var current = merged[index]; current.affection = clampNumber(current.affection + clampNumber(delta.affectionDelta, -15, 15), -100, 100); if (delta.sourceGender) current.sourceGender = normalizeGender(delta.sourceGender); current.lust = current.sourceGender === 'male' ? 0 : clampNumber(current.lust + clampNumber(delta.lustDelta, -15, 15), 0, 100); current.charm = current.sourceGender === 'male' ? 0 : clampNumber(current.charm + clampNumber(delta.charmDelta, -15, 15), 0, 100); if (delta.relationSummary) current.relationSummary = String(delta.relationSummary); }
+      }
+      return dedupePairRelations(merged.filter(validCurrentPairRelation));
+    }
+
+    function findPairIndex(items, candidate) {
+      for (var i = 0; i < items.length; i++) {
+        if (candidate.sourceCharacterId != null && candidate.targetCharacterId != null && items[i].sourceCharacterId != null && items[i].targetCharacterId != null &&
+          String(items[i].sourceCharacterId) === String(candidate.sourceCharacterId) && String(items[i].targetCharacterId) === String(candidate.targetCharacterId)) return i;
+        if (String(items[i].sourceName || '').trim().toLowerCase() === String(candidate.sourceName || '').trim().toLowerCase() &&
+          String(items[i].targetName || '').trim().toLowerCase() === String(candidate.targetName || '').trim().toLowerCase()) return i;
+      }
+      return -1;
+    }
+
+    function dedupePairRelations(items) {
+      var seen = {};
+      return items.filter(function(item) {
+        var key = String(item.sourceCharacterId != null ? item.sourceCharacterId : item.sourceName).toLowerCase() + '>' + String(item.targetCharacterId != null ? item.targetCharacterId : item.targetName).toLowerCase();
+        if (seen[key]) return false; seen[key] = true; return true;
+      });
+    }
+
+    function validCurrentPairRelation(item) {
+      if (!validPairRelation(item)) return false;
+      return !!findCharacterByIdOrName(item.sourceCharacterId, item.sourceName) && !!findCharacterByIdOrName(item.targetCharacterId, item.targetName);
+    }
+
     function enablePanelDrag(handle) {
       handle.style.touchAction = 'none';
       var drag = null;
@@ -518,6 +1171,7 @@
         if (e.target.closest('button')) return;
         var rect = pn.getBoundingClientRect();
         drag = { id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top };
+        pn.classList.add('rel-dragging');
         setPanelPosition(rect.left, rect.top);
         handle.setPointerCapture(e.pointerId);
       });
@@ -527,6 +1181,7 @@
       });
       handle.addEventListener('pointerup', finishDrag);
       handle.addEventListener('pointercancel', finishDrag);
+      handle.addEventListener('lostpointercapture', finishDrag);
       handle.addEventListener('dblclick', function() {
         pn.style.left = '50%'; pn.style.top = '50%'; pn.style.transform = 'translate(-50%,-50%)';
         tavo.unset('relPanelPosition', 'global');
@@ -535,6 +1190,7 @@
       function finishDrag(e) {
         if (!drag || drag.id !== e.pointerId) return;
         drag = null;
+        pn.classList.remove('rel-dragging');
         tavo.set('relPanelPosition', { left: parseFloat(pn.style.left), top: parseFloat(pn.style.top) }, 'global');
       }
     }
@@ -549,53 +1205,86 @@
 
     function ensureTriggerButton() {
       var bars = doc.querySelectorAll('.tav-action-bar');
-      var target = null;
-      for (var i = bars.length - 1; i >= 0; i--) {
-        if (bars[i].isConnected && bars[i].querySelectorAll('button').length >= 3) {
-          target = bars[i];
-          break;
+      for (var i = 0; i < bars.length; i++) {
+        var target = bars[i];
+        var nativeButtons = target.querySelectorAll('button:not(.rel-tb):not(.cyoa-tb):not(#rel-tb):not(#cyoa-tb)');
+        if (!target.isConnected || nativeButtons.length === 0) continue;
+        var button = target.querySelector('.rel-tb');
+        if (!button) {
+          button = doc.createElement('button');
+          button.type = 'button';
+          button.className = 'tav-action-bar-button rel-tb';
+          button.textContent = '\ud83d\udcd6';
+          button.addEventListener('click', function(e) { e.stopPropagation(); toggle(); });
         }
-      }
-      if (!target) return;
-
-      var button = doc.getElementById('rel-tb');
-      if (!button) {
-        button = doc.createElement('button');
-        button.id = 'rel-tb';
-        button.type = 'button';
-        button.className = 'tav-action-bar-button';
-        button.textContent = '\ud83d\udcd6';
         button.title = t('runtime.trigger.title');
         button.setAttribute('aria-label', t('runtime.trigger.aria'));
-        button.addEventListener('click', function(e) { e.stopPropagation(); toggle(); });
+        var cyoaButton = target.querySelector('.cyoa-tb, #cyoa-tb');
+        if (cyoaButton) {
+          if (button.nextElementSibling !== cyoaButton) target.insertBefore(button, cyoaButton);
+        } else if (button !== target.lastElementChild) {
+          target.appendChild(button);
+        }
       }
-      button.title = t('runtime.trigger.title');
-      button.setAttribute('aria-label', t('runtime.trigger.aria'));
-      if (button.parentElement !== target || button !== target.lastElementChild) target.appendChild(button);
     }
-    ensureTriggerButton();
+    var triggerSyncPending = false; var triggerSyncTimer = null; var triggerSyncFrame = null;
+    function scheduleTriggerSync() {
+      if (triggerSyncPending) return;
+      triggerSyncPending = true;
+      triggerSyncFrame = requestAnimationFrame(function() {
+        triggerSyncFrame = null;
+        if (disposed) return;
+        triggerSyncPending = false;
+        ensureTriggerButton();
+      });
+      if (triggerSyncTimer) clearTimeout(triggerSyncTimer);
+      triggerSyncTimer = setTimeout(function() { triggerSyncTimer = null; if (!disposed) ensureTriggerButton(); }, 120);
+    }
+    scheduleTriggerSync();
     var triggerObserver = new MutationObserver(function(mutations) {
       for (var i = 0; i < mutations.length; i++) {
-        if (mutations[i].addedNodes.length || mutations[i].removedNodes.length) {
-          ensureTriggerButton();
-          return;
-        }
+        var target = mutations[i].target;
+        if (target && target.nodeType === 1 && (target.matches('.tav-action-bar') || target.closest('.tav-action-bar'))) { scheduleTriggerSync(); return; }
+        var nodes = mutations[i].addedNodes;
+        for (var j = 0; j < nodes.length; j++) if (nodes[j].nodeType === 1 && (nodes[j].matches('.tav-action-bar') || nodes[j].querySelector('.tav-action-bar'))) { scheduleTriggerSync(); return; }
       }
     });
     triggerObserver.observe(doc.body, { childList: true, subtree: true });
-    setInterval(ensureTriggerButton, 10000);
-    if (i18n && typeof i18n.onChange === 'function') i18n.onChange(function() {
+    addCleanup(function() { triggerObserver.disconnect(); if (triggerSyncTimer) clearTimeout(triggerSyncTimer); if (triggerSyncFrame != null) cancelAnimationFrame(triggerSyncFrame); });
+    var triggerFallbackTimer = setInterval(ensureTriggerButton, 5000);
+    addCleanup(function() { clearInterval(triggerFallbackTimer); });
+    var unsubscribeI18n = null;
+    if (i18n && typeof i18n.onChange === 'function') unsubscribeI18n = i18n.onChange(function() {
       state._summarySeq++;
       state._pendingGen = {};
       state._cachedSummary = null;
+      state._intimacySeq++;
+      state._pendingIntimacy = false;
+      state._intimacyError = false;
+      restoreIntimacyStore();
+      state._pairSeq++;
+      state._pendingPair = false;
+      state._pairError = false;
+      restorePairStore();
       for (var i = 0; i < state.chars.length; i++) state.chars[i]._summary = null;
       ensureTriggerButton();
       if (pn.classList.contains('rel-open')) buildUI();
       startSceneSummary(state.chars, true);
     });
-    window.addEventListener('resize', function() {
-      if (pn.style.transform === 'none') setPanelPosition(parseFloat(pn.style.left) || 8, parseFloat(pn.style.top) || 8);
+    if (typeof unsubscribeI18n === 'function') addCleanup(unsubscribeI18n);
+    addCleanup(function() {
+      state._summarySeq++; state._intimacySeq++; state._pairSeq++;
+      if (state._timerId) clearInterval(state._timerId);
+      if (state._longPressTimer) clearTimeout(state._longPressTimer);
+      var buttons = doc.querySelectorAll('.rel-tb,#rel-tb'); for (var i = 0; i < buttons.length; i++) buttons[i].remove();
+      var style = doc.getElementById('rel-ss'); if (style) style.remove();
+      if (pn.isConnected) pn.remove();
     });
+    var resizeHandler = function() {
+      if (pn.style.transform === 'none') setPanelPosition(parseFloat(pn.style.left) || 8, parseFloat(pn.style.top) || 8);
+    };
+    window.addEventListener('resize', resizeHandler);
+    addCleanup(function() { window.removeEventListener('resize', resizeHandler); });
 
   } catch(e) { console.error('RelPanel init:', e); }
 })();
