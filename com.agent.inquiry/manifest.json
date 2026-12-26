@@ -1,0 +1,32 @@
+{
+  "specVersion": 2,
+  "id": "com.agent.inquiry",
+  "name": { "$t": "plugin.name" },
+  "version": "0.2.1-beta.2",
+  "cover": "cover.jpg",
+  "minAppVersion": "1.2.7",
+  "author": "sorrowmoil",
+  "description": { "$t": "plugin.description" },
+  "releaseNotes": { "$t": "plugin.releaseNotes" },
+  "entry": "entry.js",
+  "localization": {
+    "defaultLocale": "zh-CN",
+    "resources": { "zh-CN": "locales/zh-CN.json", "en": "locales/en.json" }
+  },
+  "permissions": ["generate", "variable"],
+  "contributes": {
+    "inputActions": [{ "id": "open-panel", "label": { "$t": "actions.open" } }],
+    "sidebar": [{ "id": "open-panel", "label": { "$t": "actions.open" } }],
+    "lastMessageActions": [{ "id": "open-panel", "label": { "$t": "actions.open" }, "icon": "icons/inquiry.png", "role": "character" }],
+    "htmlFragments": [{ "id": "inquiry-panel", "src": "panel.html", "mount": "/chat/body/end" }],
+    "settings": {
+      "schema": [
+        { "type": "info", "text": { "$t": "settings.info" }, "icon": "info" },
+        { "type": "info", "text": { "$t": "panel.alwaysNotice" }, "icon": "warning" },
+        { "type": "info", "text": { "$t": "settings.defaultsNotice" }, "icon": "info" },
+        { "type": "slider", "key": "prepareTimeoutMs", "label": { "$t": "settings.timeout" }, "description": { "$t": "settings.timeoutHint" }, "min": 500, "max": 5000, "step": 250, "default": 1500 },
+        { "type": "switch", "key": "debug", "label": { "$t": "settings.debug" }, "description": { "$t": "settings.debugHint" }, "default": false }
+      ]
+    }
+  }
+}

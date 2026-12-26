@@ -1,0 +1,385 @@
+<script>
+(function () {
+  'use strict';
+  const doc = document;
+  const RUNTIME_KEY = '__agentInquiryPanelCleanupV1';
+  if (typeof doc[RUNTIME_KEY] === 'function') doc[RUNTIME_KEY]();
+  for (const oldNode of doc.querySelectorAll('#agent-inquiry-panel, #agent-inquiry-panel-style')) oldNode.remove();
+  const SETTINGS_KEY = 'agentInquiry.settingsV1';
+  const POSITION_KEY = 'agentInquiry.panelPositionV1';
+  const MODES = ['contextual', 'proactive', 'always'];
+  const subscriptions = [];
+  let disposed = false;
+  let revision = 0;
+  let positionRevision = 0;
+  let positionWrite = Promise.resolve();
+  let settingsWrite = Promise.resolve();
+  function queueSettings(write) {
+    settingsWrite = settingsWrite.catch(() => {}).then(write);
+    return settingsWrite;
+  }
+  let insetValues = {};
+  let drag = null;
+  const state = { open: false, chatId: null, busy: false, enabled: true, mode: 'contextual', inherited: true, status: '', error: false, position: null };
+  const i18n = tavo.plugin.i18n;
+  function t(key) { return i18n.t(key); }
+  function listen(node, type, fn, options) {
+    node.addEventListener(type, fn, options);
+    subscriptions.push(function () { node.removeEventListener(type, fn, options); });
+  }
+  function defaults() {
+    return { enabled: true, mode: 'contextual' };
+  }
+  function settings(value) {
+    if (value == null || typeof value !== 'object' || Array.isArray(value) || Object.prototype.toString.call(value) !== '[object Object]') return Object.assign(defaults(), { inherited: true });
+    const fallback = defaults();
+    const hasEnabled = typeof value.enabled === 'boolean';
+    const hasMode = MODES.includes(value.mode);
+    return { enabled: hasEnabled ? value.enabled : fallback.enabled, mode: hasMode ? value.mode : fallback.mode, inherited: !hasEnabled && !hasMode };
+  }
+  function sameChat(actual, expected) { return actual != null && actual.id != null && String(actual.id) === String(expected); }
+  function current(seq) { return !disposed && state.open && seq === revision; }
+  function status(key, error) { state.status = key; state.error = !!error; render(); }
+
+  const style = doc.createElement('style');
+  style.id = 'agent-inquiry-panel-style';
+  style.textContent = `
+#agent-inquiry-panel{box-sizing:border-box;display:none;flex-direction:column;position:fixed;width:min(420px,calc(100vw - 32px));z-index:9999999;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:15px;background:linear-gradient(155deg,rgba(32,32,35,.97),rgba(16,16,18,.98));box-shadow:inset 0 1px rgba(255,255,255,.07),0 22px 60px rgba(0,0,0,.42);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:12px;color-scheme:dark;max-height:calc(100dvh - var(--tavo-inset-top-bar,80px) - var(--tavo-inset-bottom-input,100px) - 16px)}
+#agent-inquiry-panel.ai-open{display:flex}
+#agent-inquiry-panel *{box-sizing:border-box}
+#agent-inquiry-panel button,#agent-inquiry-panel input{font:inherit}
+#agent-inquiry-panel button{cursor:pointer}
+#agent-inquiry-panel button:disabled,#agent-inquiry-panel input:disabled{opacity:.45;cursor:default}
+#agent-inquiry-panel button:focus-visible,#agent-inquiry-panel input:focus-visible{outline:2px solid rgba(10,132,255,.85);outline-offset:2px}
+#agent-inquiry-panel .ai-head{display:flex;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025);touch-action:none;cursor:grab;user-select:none;flex-shrink:0}
+#agent-inquiry-panel.ai-dragging .ai-head{cursor:grabbing}
+#agent-inquiry-panel .ai-title{font-size:14px;font-weight:650;flex:1;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#agent-inquiry-panel .ai-action{width:28px;height:28px;flex:none;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.65);font-size:14px;line-height:1}
+#agent-inquiry-panel .ai-action:active,#agent-inquiry-panel .ai-button:active{transform:scale(.96)}
+#agent-inquiry-panel .ai-body{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:12px;display:flex;flex-direction:column;gap:12px}
+#agent-inquiry-panel .ai-notice{margin:0;color:rgba(255,255,255,.6);font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+#agent-inquiry-panel .ai-source{margin:0;color:rgba(255,255,255,.35);font-size:10px;line-height:1.5}
+#agent-inquiry-panel .ai-advanced{padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+#agent-inquiry-panel .ai-advanced summary{cursor:pointer;color:rgba(255,255,255,.65);font-size:11px;line-height:1.5}
+#agent-inquiry-panel .ai-advanced .ai-notice{margin-top:8px}
+#agent-inquiry-panel .ai-toggle{display:flex;align-items:flex-start;gap:10px;padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025)}
+#agent-inquiry-panel .ai-toggle input{accent-color:#0a84ff;width:17px;height:17px;margin:1px 0 0;flex-shrink:0}
+#agent-inquiry-panel .ai-label{display:block;font-weight:600;font-size:12px}
+#agent-inquiry-panel .ai-help{display:block;color:rgba(255,255,255,.48);font-size:11px;line-height:1.55;margin-top:4px;white-space:pre-wrap}
+#agent-inquiry-panel .ai-modes{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+#agent-inquiry-panel .ai-modes legend{padding:0 0 8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.8)}
+#agent-inquiry-panel .ai-mode{display:flex;align-items:flex-start;gap:9px;padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(255,255,255,.05);cursor:pointer}
+#agent-inquiry-panel .ai-mode.ai-selected{background:rgba(10,132,255,.28);border-color:rgba(10,132,255,.38)}
+#agent-inquiry-panel .ai-mode input{accent-color:#0a84ff;margin:1px 0 0;flex-shrink:0}
+#agent-inquiry-panel .ai-footer{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025);flex-shrink:0}
+#agent-inquiry-panel .ai-button{border:0;border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.75);font-size:12px}
+#agent-inquiry-panel .ai-primary{margin-left:auto;background:rgba(10,132,255,.28);color:#fff;font-weight:600}
+#agent-inquiry-panel .ai-status{margin:0;padding:0 12px 10px;color:rgba(255,255,255,.6);font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;flex-shrink:0}
+#agent-inquiry-panel .ai-status.ai-error{color:#ff9a9a}
+`;
+  (doc.head || doc.documentElement).appendChild(style);
+  const panel = doc.createElement('section');
+  panel.id = 'agent-inquiry-panel';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'false');
+  panel.setAttribute('aria-labelledby', 'agent-inquiry-title');
+  panel.hidden = true;
+  (doc.body || doc.documentElement).appendChild(panel);
+
+  function node(tag, className, key) {
+    const element = doc.createElement(tag);
+    if (className) element.className = className;
+    if (key) element.textContent = t(key);
+    return element;
+  }
+  function button(className, key, handler) {
+    const element = node('button', className, key);
+    element.type = 'button';
+    element.disabled = state.busy;
+    element.addEventListener('click', handler);
+    return element;
+  }
+  function close() {
+    revision++;
+    state.open = false;
+    state.busy = false;
+    drag = null;
+    panel.hidden = true;
+    panel.classList.remove('ai-open', 'ai-dragging');
+  }
+  function render() {
+    if (disposed) return;
+    const head = node('header', 'ai-head');
+    const title = node('h2', 'ai-title', 'panel.title');
+    title.id = 'agent-inquiry-title';
+    const reset = button('ai-action', 'panel.resetPosition', resetPosition);
+    reset.textContent = '↺';
+    reset.title = t('panel.resetPosition');
+    reset.setAttribute('aria-label', t('panel.resetPosition'));
+    const dismiss = button('ai-action', 'panel.close', close);
+    dismiss.disabled = false;
+    dismiss.textContent = '×';
+    dismiss.title = t('panel.close');
+    dismiss.setAttribute('aria-label', t('panel.close'));
+    head.append(title, reset, dismiss);
+    head.addEventListener('pointerdown', startDrag);
+    const body = node('div', 'ai-body');
+    body.append(node('p', 'ai-notice', 'panel.scopeNotice'));
+    body.append(node('p', 'ai-source', state.inherited ? 'panel.followingDefaults' : 'panel.globalSettings'));
+    body.append(node('p', 'ai-notice', 'panel.upgradeNotice'));
+    const toggle = node('label', 'ai-toggle');
+    const enabled = doc.createElement('input');
+    enabled.type = 'checkbox';
+    enabled.checked = state.enabled;
+    enabled.disabled = state.busy;
+    enabled.addEventListener('change', function () { state.enabled = enabled.checked; });
+    const toggleText = node('span');
+    toggleText.append(node('span', 'ai-label', 'panel.enabled'), node('span', 'ai-help', 'panel.enabledHint'));
+    toggle.append(enabled, toggleText);
+    body.append(toggle);
+    const modes = node('fieldset', 'ai-modes');
+    modes.disabled = state.busy;
+    modes.append(node('legend', '', 'panel.modeLabel'));
+    MODES.forEach(function (mode) {
+      const label = node('label', 'ai-mode' + (mode === state.mode ? ' ai-selected' : ''));
+      const radio = doc.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'agent-inquiry-mode';
+      radio.value = mode;
+      radio.checked = mode === state.mode;
+      radio.addEventListener('change', function () {
+        state.mode = mode;
+        for (const option of modes.querySelectorAll('.ai-mode')) option.classList.toggle('ai-selected', option.querySelector('input').value === mode);
+      });
+      const copy = node('span');
+      copy.append(node('span', 'ai-label', 'panel.mode.' + mode), node('span', 'ai-help', 'panel.mode.' + mode + 'Hint'));
+      label.append(radio, copy);
+      modes.append(label);
+    });
+    body.append(modes, node('p', 'ai-notice', 'panel.toolsNotice'));
+    const advanced = node('details', 'ai-advanced');
+    advanced.append(node('summary', '', 'panel.advancedTitle'), node('p', 'ai-notice', 'panel.alwaysNotice'), node('p', 'ai-notice', 'panel.guidanceNotice'));
+    body.append(advanced);
+    const footer = node('footer', 'ai-footer');
+    footer.append(button('ai-button', 'panel.restoreDefaults', restoreDefaults), button('ai-button ai-primary', 'panel.save', save));
+    const message = node('p', 'ai-status' + (state.error ? ' ai-error' : ''));
+    message.setAttribute('role', state.error ? 'alert' : 'status');
+    message.setAttribute('aria-live', 'polite');
+    if (state.status) message.textContent = t(state.status);
+    panel.replaceChildren(head, body, footer, message);
+    panel.setAttribute('aria-busy', String(state.busy));
+    if (state.open) clamp();
+  }
+
+  function number(value, fallback) { return Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : fallback; }
+  function bounds() {
+    const width = doc.documentElement.clientWidth || window.innerWidth;
+    const height = doc.documentElement.clientHeight || window.innerHeight;
+    return { width: width, height: height, top: number(insetValues.topBar, 80) + 8, bottom: number(insetValues.bottomInput, 100) + 8 };
+  }
+  function clamp() {
+    if (!state.open || disposed) return;
+    const area = bounds();
+    panel.style.maxHeight = Math.max(0, area.height - area.top - area.bottom) + 'px';
+    const rect = panel.getBoundingClientRect();
+    const maxX = Math.max(0, area.width - rect.width - 8);
+    const maxY = Math.max(area.top, area.height - area.bottom - rect.height);
+    const pos = state.position || { x: (area.width - rect.width) / 2, y: area.top + Math.max(0, (area.height - area.top - area.bottom - rect.height) / 2) };
+    const x = Math.min(maxX, Math.max(Math.min(8, maxX), pos.x));
+    const y = Math.min(maxY, Math.max(area.top, pos.y));
+    panel.style.left = x + 'px';
+    panel.style.top = y + 'px';
+    state.position = { x: x, y: y };
+  }
+  function validPosition(value) { return value && Number.isFinite(value.x) && Number.isFinite(value.y); }
+  function persistPosition(value) {
+    const seq = ++positionRevision;
+    positionWrite = positionWrite.catch(function () {}).then(async function () {
+      if (disposed || seq !== positionRevision) return;
+      await tavo.variable.set(POSITION_KEY, value, 'global');
+    });
+    return positionWrite;
+  }
+  async function resetPosition() {
+    if (!state.open || state.busy) return;
+    const seq = revision;
+    state.position = null;
+    clamp();
+    try {
+      await persistPosition(null);
+      if (current(seq)) status('panel.status.positionReset');
+    } catch (error) { if (current(seq)) status('panel.status.positionFailed', true); }
+  }
+  function startDrag(event) {
+    if (event.button !== 0 || event.target.closest('button')) return;
+    const rect = panel.getBoundingClientRect();
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top };
+    panel.classList.add('ai-dragging');
+    if (panel.setPointerCapture) panel.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+  function moveDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    state.position = { x: drag.left + event.clientX - drag.x, y: drag.top + event.clientY - drag.y };
+    clamp();
+  }
+  function finishDrag(event) {
+    if (!drag || event.pointerId !== drag.id) return;
+    const id = drag.id;
+    drag = null;
+    panel.classList.remove('ai-dragging');
+    if (panel.hasPointerCapture && panel.hasPointerCapture(id)) panel.releasePointerCapture(id);
+    const seq = revision;
+    persistPosition({ x: state.position.x, y: state.position.y }).catch(function () { if (current(seq)) status('panel.status.positionFailed', true); });
+  }
+  function chatInvalid(seq) {
+    if (!current(seq)) return;
+    // Settings are global; discard stale UI results and never reopen across a chat switch.
+    close();
+    state.status = 'panel.status.chatChanged';
+  }
+  async function verify(seq, chatId) {
+    const chat = await tavo.chat.current();
+    if (!current(seq)) return false;
+    if (!sameChat(chat, chatId)) { chatInvalid(seq); return false; }
+    return true;
+  }
+  async function save() {
+    if (state.busy || !state.open) return;
+    const seq = revision;
+    const chatId = state.chatId;
+    const value = { enabled: state.enabled, mode: state.mode };
+    state.busy = true;
+    status('panel.status.saving');
+    try {
+      if (!await verify(seq, chatId)) return;
+      await queueSettings(() => tavo.variable.set(SETTINGS_KEY, value, 'global'));
+      if (!await verify(seq, chatId)) return;
+      state.inherited = false;
+      state.busy = false;
+      status('panel.status.saved');
+    } catch (error) {
+      if (current(seq)) { state.busy = false; status('panel.status.saveFailed', true); }
+    }
+  }
+  async function restoreDefaults() {
+    if (state.busy || !state.open) return;
+    const seq = revision;
+    const chatId = state.chatId;
+    state.busy = true;
+    status('panel.status.restoring');
+    try {
+      if (!await verify(seq, chatId)) return;
+      await queueSettings(() => tavo.variable.unset(SETTINGS_KEY, 'global'));
+      if (!await verify(seq, chatId)) return;
+      Object.assign(state, settings(null));
+      state.busy = false;
+      status('panel.status.restored');
+    } catch (error) {
+      if (current(seq)) { state.busy = false; status('panel.status.restoreFailed', true); }
+    }
+  }
+  async function boundedRead(task) {
+    let timer;
+    let limit = 1500;
+    try { limit = Number(tavo.plugin.config.get('prepareTimeoutMs')) || 1500; } catch (_) {}
+    limit = Math.max(500, Math.min(5000, limit));
+    try {
+      // Read-only work may finish late, but only the awaited winner can update the UI.
+      return await Promise.race([Promise.resolve().then(task), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('settings_read_timeout')), limit);
+      })]);
+    } finally { if (timer != null) clearTimeout(timer); }
+  }
+  async function openFor(chatId) {
+    const seq = ++revision;
+    state.open = false;
+    panel.hidden = true;
+    panel.classList.remove('ai-open');
+    state.busy = true;
+    state.chatId = chatId;
+    try {
+      const positionSeq = positionRevision;
+      const snapshot = await boundedRead(async () => {
+        const initial = await tavo.chat.current();
+        if (disposed || seq !== revision || !sameChat(initial, chatId)) return null;
+        await settingsWrite.catch(() => {});
+        if (disposed || seq !== revision) return null;
+        const [stored, position] = await Promise.all([
+          tavo.variable.get(SETTINGS_KEY, 'global'),
+          tavo.variable.get(POSITION_KEY, 'global').catch(() => null)
+        ]);
+        const confirmed = await tavo.chat.current();
+        if (disposed || seq !== revision || !sameChat(confirmed, chatId)) return null;
+        return {stored, position};
+      });
+      if (!snapshot || disposed || seq !== revision) return;
+      Object.assign(state, settings(snapshot.stored));
+      if (positionSeq === positionRevision) state.position = validPosition(snapshot.position) ? { x: snapshot.position.x, y: snapshot.position.y } : null;
+      state.open = true;
+      state.busy = false;
+      state.status = '';
+      state.error = false;
+      panel.hidden = false;
+      panel.classList.add('ai-open');
+      render();
+      const closeButton = panel.querySelector('.ai-head button:last-child');
+      if (closeButton) closeButton.focus({ preventScroll: true });
+    } catch (error) {
+      if (disposed || seq !== revision) return;
+      // Recheck before displaying even a read failure in the source chat.
+      try {
+        const chat = await boundedRead(() => tavo.chat.current());
+        if (disposed || seq !== revision || !sameChat(chat, chatId)) return;
+        state.open = true;
+        state.busy = true; // Failed reads must not allow overwriting unseen settings.
+        panel.hidden = false;
+        panel.classList.add('ai-open');
+        status('panel.status.loadFailed', true);
+      } catch (_) { /* No valid chat runtime: remain hidden. */ }
+    }
+  }
+  function onOpen(event) {
+    // Entry dispatchEvent() receives false synchronously when this runtime accepted delivery.
+    if (disposed) return;
+    event.preventDefault();
+    const chatId = event.detail && event.detail.chatId;
+    if (chatId == null || (typeof chatId !== 'string' && typeof chatId !== 'number')) { close(); return; }
+    void openFor(chatId);
+  }
+  function onInsets(values) {
+    insetValues = values || {};
+    clamp();
+  }
+  listen(doc, 'tavo-agent-inquiry:open', onOpen);
+  listen(doc, 'tavo-agent-inquiry:chat-change', close);
+  listen(panel, 'pointermove', moveDrag);
+  listen(panel, 'pointerup', finishDrag);
+  listen(panel, 'pointercancel', finishDrag);
+  listen(panel, 'lostpointercapture', finishDrag);
+  listen(doc, 'keydown', function (event) { if (state.open && event.key === 'Escape') { event.preventDefault(); close(); } });
+  listen(window, 'resize', clamp);
+  if (tavo.ui && typeof tavo.ui.getInsets === 'function') {
+    onInsets(tavo.ui.getInsets());
+    if (typeof tavo.ui.onInsetsChanged === 'function') {
+      const unsubscribe = tavo.ui.onInsetsChanged(onInsets);
+      if (typeof unsubscribe === 'function') subscriptions.push(unsubscribe);
+    }
+  }
+  const unsubscribeLanguage = i18n.onChange(function () { render(); });
+  if (typeof unsubscribeLanguage === 'function') subscriptions.push(unsubscribeLanguage);
+  function cleanup() {
+    if (disposed) return;
+    disposed = true;
+    revision++;
+    positionRevision++;
+    drag = null;
+    while (subscriptions.length) { try { subscriptions.pop()(); } catch (_) {} }
+    panel.remove();
+    style.remove();
+    if (doc[RUNTIME_KEY] === cleanup) delete doc[RUNTIME_KEY];
+  }
+  doc[RUNTIME_KEY] = cleanup;
+  render();
+})();
+</script>
