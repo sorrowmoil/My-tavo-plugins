@@ -1,0 +1,29 @@
+{
+  "specVersion": 2,
+  "id": "com.cyoa.choices",
+  "name": "剧情选择器 Reborn",
+  "version": "3.0.0-reborn.4",
+  "minAppVersion": "1.2.7",
+  "author": "sorrowmoil",
+  "description": "原剧情选择器的非官方移植版。为聊天生成互动小说式行动选项，并提供剧情、日常、感情、冲突、探索和系统提示分类。入口位于角色资料按钮右侧。",
+  "releaseNotes": "Reborn v3 修正2：新增生成/解析故障码人性化映射与转义，失败提示改为可读原因+故障码。",
+  "cover": "1.png",
+  "localization": {
+    "defaultLocale": "zh-CN"
+  },
+  "permissions": [
+    "input",
+    "generate",
+    "variable",
+    "message"
+  ],
+  "contributes": {
+    "htmlFragments": [
+      {
+        "id": "cyoa-panel",
+        "src": "cyoa.html",
+        "mount": "/chat/body/end"
+      }
+    ]
+  }
+}

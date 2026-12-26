@@ -1,0 +1,591 @@
+<script>
+(function() {
+  try {
+    var doc = document;
+    if (typeof doc.__cyoaCleanup === 'function') try { doc.__cyoaCleanup(); } catch(e) {}
+    var cleanupFns = []; var disposed = false;
+    function addCleanup(fn) { cleanupFns.push(fn); }
+    doc.__cyoaCleanup = function() {
+      disposed = true;
+      for (var cleanupIndex = cleanupFns.length - 1; cleanupIndex >= 0; cleanupIndex--) try { cleanupFns[cleanupIndex](); } catch(e) {}
+      cleanupFns = [];
+    };
+
+    var old3 = doc.getElementById('cyoa-ss');
+    if (old3) old3.remove();
+    var oldP = doc.getElementById('cyoa-pn');
+    if (oldP) oldP.remove();
+    var oldButtons = doc.querySelectorAll('#cyoa-tb, .cyoa-tb');
+    for (var oldButtonIndex = 0; oldButtonIndex < oldButtons.length; oldButtonIndex++) oldButtons[oldButtonIndex].remove();
+    var oldBar = doc.getElementById('cyoa-bar');
+    if (oldBar) oldBar.remove();
+
+    var CSS_TEXT = 'div#cyoa-pn{display:none;position:fixed;width:340px;max-width:calc(100vw - 48px);max-height:350px;background:linear-gradient(155deg,rgba(35,35,37,.94),rgba(18,18,20,.96));border:1px solid rgba(255,255,255,.1);border-radius:14px;z-index:9999999;overflow:visible;box-shadow:inset 0 1px rgba(255,255,255,.07),0 18px 50px rgba(0,0,0,.4);flex-direction:column;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;-webkit-backdrop-filter:blur(22px) saturate(130%);backdrop-filter:blur(22px) saturate(130%)}div#cyoa-pn .cyoa-picker{position:relative;flex:0 1 auto;min-width:112px}div#cyoa-pn .cyoa-picker-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;border:0;border-radius:8px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.88);font-size:12px;font-family:inherit;box-shadow:inset 0 .5px rgba(255,255,255,.1);cursor:pointer}div#cyoa-pn .cyoa-picker-chevron{font-size:9px;color:rgba(255,255,255,.45);transition:transform .18s ease}div#cyoa-pn .cyoa-picker-open .cyoa-picker-chevron{transform:rotate(180deg)}div#cyoa-pn .cyoa-menu{display:none;position:absolute;left:0;top:calc(100% + 6px);min-width:154px;padding:5px;z-index:10;border:1px solid rgba(255,255,255,.1);border-radius:11px;background:rgba(34,34,36,.96);box-shadow:0 14px 34px rgba(0,0,0,.42),inset 0 .5px rgba(255,255,255,.08);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}div#cyoa-pn .cyoa-picker-open .cyoa-menu{display:block}div#cyoa-pn .cyoa-menu-item{width:100%;display:flex;align-items:center;gap:8px;padding:7px 9px;border:0;border-radius:7px;background:transparent;color:rgba(255,255,255,.78);font-size:12px;font-family:inherit;text-align:left;cursor:pointer}div#cyoa-pn .cyoa-menu-item:hover,div#cyoa-pn .cyoa-menu-item-active{background:rgba(10,132,255,.22);color:#fff}div#cyoa-pn .opt-btn{width:100%;text-align:left;background:transparent;border:none;color:#e0e0e0;font-size:14px;padding:8px 12px;cursor:pointer;font-family:inherit;position:relative;border-bottom:1px solid rgba(255,255,255,0.05)}div#cyoa-pn .opt-btn:last-of-type{border-bottom:none}';
+    var s = doc.createElement('style');
+    s.id = 'cyoa-ss';
+    s.textContent = CSS_TEXT;
+    s.textContent += 'div#cyoa-pn{display:flex;opacity:0;visibility:hidden;pointer-events:none;scale:.975;transition:opacity .2s ease,scale .24s cubic-bezier(.22,.61,.36,1),visibility 0s linear .24s}div#cyoa-pn.cyoa-open{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:0s}div#cyoa-pn.cyoa-dragging{transition:none!important}div#cyoa-pn .cyoa-menu{display:block;opacity:0;visibility:hidden;pointer-events:none;transform:translateY(-5px) scale(.98);transform-origin:top left;transition:opacity .16s ease,transform .18s cubic-bezier(.22,.61,.36,1),visibility 0s linear .18s}div#cyoa-pn .cyoa-picker-open .cyoa-menu{opacity:1;visibility:visible;pointer-events:auto;transform:none;transition-delay:0s}div#cyoa-pn .cyoa-picker-btn,div#cyoa-pn .cyoa-menu-item,div#cyoa-pn .opt-btn,#cyoa-rf{transition:background-color .15s ease,color .15s ease,opacity .15s ease,transform .12s ease}div#cyoa-pn .cyoa-picker-btn:active,div#cyoa-pn .cyoa-menu-item:active,div#cyoa-pn .opt-btn:active,#cyoa-rf:active{transform:scale(.975)}div#cyoa-pn #cyoa-bd{animation:cyoaViewIn .22s cubic-bezier(.22,.61,.36,1)}div#cyoa-pn .opt-btn{animation:cyoaOptionIn .2s both}div#cyoa-pn .opt-btn:nth-child(2){animation-delay:.025s}div#cyoa-pn .opt-btn:nth-child(3){animation-delay:.05s}div#cyoa-pn .opt-btn:nth-child(4){animation-delay:.075s}div#cyoa-pn .opt-btn:nth-child(5){animation-delay:.1s}div#cyoa-pn .opt-btn:nth-child(6){animation-delay:.125s}@keyframes cyoaViewIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@keyframes cyoaOptionIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){div#cyoa-pn,div#cyoa-pn .cyoa-menu,div#cyoa-pn .cyoa-picker-btn,div#cyoa-pn .cyoa-picker-chevron,div#cyoa-pn .cyoa-menu-item,div#cyoa-pn .opt-btn,#cyoa-rf{transition:none!important;animation:none!important}}';
+    doc.head.appendChild(s);
+
+    var pn = doc.createElement('div');
+    pn.id = 'cyoa-pn';
+    doc.body.appendChild(pn);
+    function isPanelOpen() { return pn.classList.contains('cyoa-open'); }
+    function openPanel() { pn.classList.add('cyoa-open'); }
+    function closePanel() { toggleSeq++; pn.classList.remove('cyoa-open'); var picker = pn.querySelector('.cyoa-picker-open'); if (picker) picker.classList.remove('cyoa-picker-open'); }
+    doc.__cyoaClose = closePanel;
+    addCleanup(function() { if (doc.__cyoaClose === closePanel) delete doc.__cyoaClose; });
+
+    var busy = false; var genTimer = null;
+    var genSeq = 0; var genStartTime = 0;
+    var genDuration = 0;
+    var cachedItems = null;
+    var cachedMsgCount = 0;
+    var toggleSeq = 0;
+    var lastChatId = null;
+    var lastMsgCount = 0;
+    var pollFails = 0;
+    var pollInterval = 3000;
+
+    var pollBusy = false;
+    function startPoll() {
+      return setInterval(async function() {
+        if (disposed || pollBusy) return;
+        pollBusy = true;
+        try {
+          var chat = await tavo.chat.current();
+          if (disposed) return;
+          if (!chat) { pollFails++; return; }
+          if (chat.id !== lastChatId) {
+            genSeq++;
+            busy = false;
+            cachedItems = null;
+            cachedMsgCount = 0;
+            genDuration = 0;
+            if (genTimer) { clearInterval(genTimer); genTimer = null; }
+            closePanel();
+            lastChatId = chat.id;
+            lastMsgCount = await tavo.message.count();
+            if (disposed) return;
+            pollFails = 0;
+            return;
+          }
+          var count = await tavo.message.count();
+          if (disposed) return;
+          if (count > lastMsgCount && lastMsgCount > 0) {
+            cachedItems = null;
+            genSeq++;
+            busy = false;
+            if (genTimer) { clearInterval(genTimer); genTimer = null; }
+            lastMsgCount = count;
+            if (currentStyle !== 'sys') doGen(true);
+          } else {
+            lastMsgCount = count;
+          }
+          pollFails = 0;
+        } catch(e) {
+          pollFails++;
+          if (pollFails > 5) { console.warn('CYOA poll error:', e); }
+        } finally { pollBusy = false; }
+      }, pollInterval);
+    }
+    var pollTimer = startPoll();
+    addCleanup(function() { clearInterval(pollTimer); });
+
+    var TARGET = 6;
+
+    function adaptKeyboard() {
+      var vv = window.visualViewport;
+      if (!vv) return;
+      var isKB = vv.height < window.innerHeight * 0.75;
+      if (isKB) {
+        pn.style.maxHeight = Math.round(Math.min(350, vv.height * 0.75)) + 'px';
+        var maxT = Math.max(10, vv.height - pn.offsetHeight - 8);
+        var curT = parseInt(pn.style.top) || Math.max(20, Math.round((window.innerHeight - 350) / 2));
+        if (curT > maxT) pn.style.top = maxT + 'px';
+      } else {
+        pn.style.maxHeight = '350px';
+        if (isPanelOpen()) pn.style.top = Math.max(20, Math.round((window.innerHeight - 350) / 2)) + 'px';
+      }
+    }
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', adaptKeyboard);
+      addCleanup(function() { window.visualViewport.removeEventListener('resize', adaptKeyboard); });
+    }
+
+    var styleConfig = {
+      main:     { icon: '\u25c6', label: '\u4e3b\u7ebf\u5267\u60c5' },
+      daily:    { icon: '\u25cb', label: '\u65e5\u5e38\u7410\u4e8b' },
+      romance:  { icon: '\u2661', label: '\u611f\u60c5\u53d1\u5c55' },
+      conflict: { icon: '\u25b2', label: '\u51b2\u7a81\u7d27\u5f20' },
+      explore:  { icon: '\u25ce', label: '\u63a2\u7d22\u53d1\u73b0' },
+      // [PATCH] 系统提示分类 - 2026-07-24
+      sys: { icon: '\u2699', label: '\u7cfb\u7edf\u63d0\u793a' }
+      // [/PATCH]
+    };
+    var savedStyle = tavo.get('cyoaStyle', 'global');
+    var currentStyle = (savedStyle && styleConfig[savedStyle]) ? savedStyle : 'main';
+
+    var prompts = [
+      { key: 'main',
+        text: '\u6839\u636e\u804a\u5929\u5185\u5bb9\uff0c\u751f\u6210{target}\u4e2a\u80fd\u63a8\u8fdb\u4e3b\u7ebf\u5267\u60c5\u7684\u4e0b\u4e00\u6b65\u884c\u52a8\u5efa\u8bae\u3002\u6bcf\u4e2a{charLimit}\u5b57\u4ee5\u5185\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\u3002\u5fc5\u987b\u6070\u597d{target}\u4e2a\u3002{recent}' },
+      { key: 'daily',
+        text: '\u6839\u636e\u804a\u5929\u5185\u5bb9\uff0c\u751f\u6210{target}\u4e2a\u65e5\u5e38\u7410\u4e8b\u7684\u4e0b\u4e00\u6b65\u884c\u52a8\u5efa\u8bae\u3002\u6bcf\u4e2a{charLimit}\u5b57\u4ee5\u5185\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\u3002\u5fc5\u987b\u6070\u597d{target}\u4e2a\u3002{recent}' },
+        { key: 'romance',
+          text: '\u6839\u636e\u804a\u5929\u5185\u5bb9\uff0c\u751f\u6210{target}\u4e2a\u80fd\u6700\u5feb\u63a8\u8fdb\u604b\u7231\u4e0e\u4eb2\u5bc6\u5173\u7cfb\u7684\u4e0b\u4e00\u6b65\u884c\u52a8\u5efa\u8bae\u3002\u8981\u6c42\uff1a\u76f4\u63a5\u8868\u8fbe\u597d\u611f\u3001\u4e3b\u52a8\u5236\u9020\u72ec\u5904\u673a\u4f1a\u3001\u5927\u80c6\u63a8\u8fdb\u5173\u7cfb\uff0c\u907f\u514d\u65e0\u610f\u4e49\u7684\u95f2\u804a\u3002\u5982\u679c\u5f53\u524d\u4e0a\u4e0b\u6587\u4e2d\u6709\u653b\u7565\u8def\u7ebf\u3001\u597d\u611f\u5ea6\u6761\u4ef6\u6216\u9636\u6bb5\u6027\u8981\u6c42\uff0c\u4f18\u5148\u751f\u6210\u80fd\u6ee1\u8db3\u8fd9\u4e9b\u6761\u4ef6\u7684\u9009\u9879\u3002\u6bcf\u4e2a{charLimit}\u5b57\u4ee5\u5185\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\u3002\u5fc5\u987b\u6070\u597d{target}\u4e2a\u3002{recent}' },
+      { key: 'conflict',
+        text: '\u6839\u636e\u804a\u5929\u5185\u5bb9\uff0c\u751f\u6210{target}\u4e2a\u80fd\u5236\u9020\u51b2\u7a81\u548c\u7d27\u5f20\u611f\u7684\u4e0b\u4e00\u6b65\u884c\u52a8\u5efa\u8bae\u3002\u6bcf\u4e2a{charLimit}\u5b57\u4ee5\u5185\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\u3002\u5fc5\u987b\u6070\u597d{target}\u4e2a\u3002{recent}' },
+      { key: 'explore',
+        text: '\u6839\u636e\u804a\u5929\u5185\u5bb9\uff0c\u751f\u6210{target}\u4e2a\u80fd\u63a2\u7d22\u672a\u77e5\u4fe1\u606f\u7684\u4e0b\u4e00\u6b65\u884c\u52a8\u5efa\u8bae\u3002\u6bcf\u4e2a{charLimit}\u5b57\u4ee5\u5185\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\u3002\u5fc5\u987b\u6070\u597d{target}\u4e2a\u3002{recent}' }
+    ];
+    var promptsMap = {};
+    prompts.forEach(function(p) { promptsMap[p.key] = p.text; });
+
+    function enableDrag(handle) {
+      if (!pn.style.left) pn.style.left = Math.max(0, Math.round((window.innerWidth - 340) / 2)) + 'px';
+      if (!pn.style.top) pn.style.top = Math.max(0, Math.round((window.innerHeight - 350) / 2)) + 'px';
+      handle.style.cursor = 'move';
+      handle.style.userSelect = 'none';
+      var activeDragCleanup = null;
+      addCleanup(function() { if (activeDragCleanup) activeDragCleanup(); });
+      function onStart(cx, cy) {
+        if (activeDragCleanup) activeDragCleanup();
+        pn.classList.add('cyoa-dragging');
+        var startX = cx, startY = cy;
+        var origL = pn.offsetLeft, origT = pn.offsetTop;
+        function onMove(cx, cy) {
+          pn.style.left = Math.max(0, Math.min(window.innerWidth - pn.offsetWidth, origL + cx - startX)) + 'px';
+          pn.style.top = Math.max(20, Math.min(window.innerHeight - pn.offsetHeight, origT + cy - startY)) + 'px';
+        }
+        function onEnd() {
+          document.removeEventListener('mousemove', onMouseMove);
+          document.removeEventListener('mouseup', onMouseUp);
+          document.removeEventListener('touchmove', onTouchMove);
+          document.removeEventListener('touchend', onTouchEnd);
+          document.removeEventListener('touchcancel', onTouchEnd);
+          window.removeEventListener('blur', onEnd);
+          pn.classList.remove('cyoa-dragging');
+          activeDragCleanup = null;
+        }
+        var onMouseMove = function(e) { e.preventDefault(); onMove(e.clientX, e.clientY); };
+        var onMouseUp = function() { onEnd(); };
+        var onTouchMove = function(e) { e.preventDefault(); onMove(e.touches[0].clientX, e.touches[0].clientY); };
+        var onTouchEnd = function() { onEnd(); };
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+        document.addEventListener('touchmove', onTouchMove, {passive: false});
+        document.addEventListener('touchend', onTouchEnd);
+        document.addEventListener('touchcancel', onTouchEnd);
+        window.addEventListener('blur', onEnd);
+        activeDragCleanup = onEnd;
+      }
+      handle.addEventListener('mousedown', function(e) { if (e.target.closest('button')) return; onStart(e.clientX, e.clientY); });
+      handle.addEventListener('touchstart', function(e) { if (e.target.closest('button')) return; onStart(e.touches[0].clientX, e.touches[0].clientY); }, {passive: true});
+      handle.addEventListener('dblclick', function() {
+        pn.style.left = Math.max(0, Math.round((window.innerWidth - pn.offsetWidth) / 2)) + 'px';
+        pn.style.top = Math.max(20, Math.round((window.innerHeight - pn.offsetHeight) / 2)) + 'px';
+      });
+    }
+
+    function showDefault() {
+      pn.innerHTML = '';
+      var hd = doc.createElement('div');
+      hd.style.cssText = 'padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:8px';
+      var ttl = doc.createElement('span');
+      ttl.textContent = '> \u9009\u62e9\u884c\u52a8';
+      ttl.style.cssText = 'color:#fff;font-size:13px;font-weight:bold;white-space:nowrap';
+      hd.appendChild(ttl);
+      var picker = doc.createElement('div'); picker.className = 'cyoa-picker';
+      var pickerButton = doc.createElement('button'); pickerButton.type = 'button'; pickerButton.className = 'cyoa-picker-btn';
+      var pickerLabel = doc.createElement('span'); pickerButton.appendChild(pickerLabel);
+      var pickerChevron = doc.createElement('span'); pickerChevron.className = 'cyoa-picker-chevron'; pickerChevron.textContent = '\u25bc'; pickerButton.appendChild(pickerChevron);
+      var menu = doc.createElement('div'); menu.className = 'cyoa-menu';
+      function updatePickerLabel() { var cfg = styleConfig[currentStyle]; pickerLabel.textContent = cfg.icon + ' ' + cfg.label; }
+      updatePickerLabel();
+      pickerButton.addEventListener('click', function(e) { e.stopPropagation(); picker.classList.toggle('cyoa-picker-open'); });
+      for (var key in styleConfig) (function(styleKey) {
+        var item = doc.createElement('button'); item.type = 'button'; item.className = 'cyoa-menu-item' + (styleKey === currentStyle ? ' cyoa-menu-item-active' : '');
+        item.textContent = styleConfig[styleKey].icon + ' ' + styleConfig[styleKey].label;
+        item.addEventListener('click', function(e) {
+          e.stopPropagation(); currentStyle = styleKey; tavo.set('cyoaStyle', currentStyle, 'global'); picker.classList.remove('cyoa-picker-open'); updatePickerLabel();
+          var entries = menu.querySelectorAll('.cyoa-menu-item'); for (var i = 0; i < entries.length; i++) entries[i].classList.toggle('cyoa-menu-item-active', entries[i] === item);
+          if (currentStyle === 'sys') {
+            genSeq++; busy = false; cachedItems = null;
+            if (genTimer) { clearInterval(genTimer); genTimer = null; }
+            showSystemPrompts(); return;
+          }
+          cachedItems = null; doGen();
+        });
+        menu.appendChild(item);
+      })(key);
+      picker.appendChild(pickerButton); picker.appendChild(menu); hd.appendChild(picker);
+      hd.addEventListener('click', function(e) { if (!picker.contains(e.target)) picker.classList.remove('cyoa-picker-open'); });
+      var durEl = doc.createElement('span');
+      durEl.id = 'cyoa-dur';
+      durEl.style.cssText = 'color:#888;font-size:11px;font-family:"Courier New",monospace';
+      hd.appendChild(durEl);
+      var rfBtn = doc.createElement('button');
+      rfBtn.id = 'cyoa-rf';
+      rfBtn.textContent = '\u21bb';
+      rfBtn.style.cssText = 'background:none;border:none;color:#888;font-size:13px;cursor:pointer;padding:0 0 0 8px;margin-left:auto;font-family:"Courier New",monospace;line-height:1';
+      rfBtn.addEventListener('click', function(e) { e.stopPropagation(); if (!busy) doGen(); });
+      hd.appendChild(rfBtn);
+      pn.appendChild(hd);
+      enableDrag(hd);
+      var bd = doc.createElement('div');
+      bd.id = 'cyoa-bd';
+      bd.style.cssText = 'padding:4px 0;flex:1;min-height:60px;max-height:296px;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;overflow-x:hidden;border-radius:0 0 14px 14px';
+      var st = doc.createElement('div');
+      st.textContent = '$ \u70b9\u51fb\u751f\u6210\u9009\u9879';
+      st.style.cssText = 'color:#888;font-size:13px';
+      bd.appendChild(st);
+      pn.appendChild(bd);
+    }
+
+    // [PATCH] 故障码人性化映射/转义 - 2026-09-03
+    function cyoaEsc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    function cyoaFault(err) {
+      var msg = String((err && (err.message || err.code)) || err || '').toLowerCase();
+      if (/timeout|timed ?out|abort|network|fetch|econn|socket|超时|网络/.test(msg)) return { code: 'CYOA_TIMEOUT', text: '生成超时，请稍后重试' };
+      if (/429|rate.?limit|quota|限流|频繁/.test(msg)) return { code: 'CYOA_RATE', text: '请求过于频繁，请稍后重试' };
+      if (/json|parse|syntax|invalid|格式|解析|无法/.test(msg)) return { code: 'CYOA_PARSE', text: '模型返回内容无法解析' };
+      return { code: 'CYOA_UNKNOWN', text: '生成失败，请重试' };
+    }
+    function cyoaFailMsg(err) { var f = cyoaFault(err); return '> ' + cyoaEsc(f.text) + ' [' + f.code + ']'; }
+    // [/PATCH]
+
+    function parseSuggestions(text) {
+      if (!text) return [];
+      text = text.replace(/```[\s\S]*?```/g, '');
+      text = text.replace(/^(?:\u4ee5\u4e0b|\u4e0b\u9762\u662f|Here\s*are).*?[?:\n]/m, '');
+      text = text.replace(/\n[\s\S]{0,30}?(\u5e0c\u671b|\u8bf7|\u4ee5\u4e0a|Good|luck|\u611f\u8c22)/m, '');
+      var items = [];
+      var tagRe = /<(suggestion)>([\s\S]*?)<\/(suggestion)>/gi;
+      var m; while ((m = tagRe.exec(text)) !== null) { if (m[2] && m[2].trim()) items.push(m[2].trim()); }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      var brRe = /\u3010([\s\S]{2,30}?)\u3011/g;
+      while ((m = brRe.exec(text)) !== null) { if (m[1] && m[1].trim()) items.push(m[1].trim()); }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      var jsonStr = text.match(/```(?:json)?\s*(\[[\s\S]*?\])\s*```/);
+      jsonStr = jsonStr ? jsonStr[1] : '';
+      if (!jsonStr) { var jsi = text.indexOf('['), jse = text.lastIndexOf(']'); if (jsi >= 0 && jse > jsi) jsonStr = text.substring(jsi, jse + 1); }
+      if (jsonStr) { try { var parsed = JSON.parse(jsonStr); if (Array.isArray(parsed)) items = parsed.filter(function(x) { return typeof x === 'string' && x.trim(); }); } catch(e) {} }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      var lines = text.split('\n');
+      for (var r = 0; r < lines.length; r++) { var ma = lines[r].match(/^\d+[\.\)\u3001]\s*(.+)/); if (ma && ma[1].trim()) items.push(ma[1].trim()); }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      for (var r = 0; r < lines.length; r++) { var ma = lines[r].match(/^[-*\u25cb]\s+(.+)/); if (ma && ma[1].trim()) items.push(ma[1].trim()); }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      var skip = /^(\u8bf7|\u6bcf\u4e2a|\u5efa\u8bae|\u4ece|\u4ee5\u4e0b|\u4e0b\u9762|\u8fd9|\u6839\u636e|\u597d\u7684|Here|Below|\u4e09|\u56db|\u4e94|\u516d)/;
+      for (var r = 0; r < lines.length; r++) { var t = lines[r].trim(); if (t && t.length >= 5 && t.length <= 50 && !skip.test(t)) items.push(t); }
+      if (items.length >= 2) { return cleanItems(items); }
+      items = [];
+      for (var r = 0; r < lines.length; r++) { var t = lines[r].trim(); if (t && t.length >= 8 && t.length <= 50 && !skip.test(t)) items.push(t); }
+      return cleanItems(items);
+    }
+
+    function cleanItems(items) {
+      var seen = {};
+      items = items.filter(function(x) {
+        x = x.trim(); var key = x.replace(/\s+/g, '');
+        if (seen[key] || x.length < 2) return false;
+        seen[key] = true; return true;
+      });
+      var bl = ['\u91cd\u8981\u5386\u53f2\u60c5\u8282', '\u5173\u952e\u4e8b\u4ef6'];
+      items = items.filter(function(item) { for (var b = 0; b < bl.length; b++) { if (item.indexOf(bl[b]) >= 0) return false; } return true; });
+      return items.slice(0, TARGET);
+    }
+
+    function renderOptions(items) {
+      var bd = doc.getElementById('cyoa-bd');
+      if (!bd) return;
+      bd.innerHTML = '';
+      bd.style.alignItems = 'stretch';
+      bd.style.justifyContent = 'flex-start';
+      items.forEach(function(t, i) {
+        var b = doc.createElement('button');
+        b.className = 'opt-btn';
+        var num = '[' + (i + 1) + '] ';
+        b.textContent = num + t;
+        b.addEventListener('mouseenter', function() { b.style.background='rgba(255,255,255,0.06)'; });
+        b.addEventListener('mouseleave', function() { b.style.background='transparent'; });
+        b.addEventListener('click', async function(e) {
+          e.stopPropagation();
+          closePanel();
+          b.disabled = true; b.style.opacity = '0.4';
+          var clickChatId = lastChatId;
+          try {
+            var activeChat = await tavo.chat.current();
+            if (disposed || !activeChat || activeChat.id !== clickChatId) return;
+            await tavo.input.append(t);
+          } catch(ex) { console.warn('CYOA input update failed:', ex); }
+          busy = false;
+        });
+        bd.appendChild(b);
+      });
+    }
+
+    async function doGen(bgMode) {
+      ++genSeq;
+      var curSeq = genSeq;
+      var generationChatId = lastChatId;
+      var requestStartTime = Date.now();
+      var requestTimer = null;
+      busy = true;
+      genStartTime = requestStartTime;
+      var rf = doc.getElementById('cyoa-rf');
+      if (rf) rf.style.opacity = bgMode ? '1' : '0.3';
+      var bd = doc.getElementById('cyoa-bd');
+      if (!bd && !bgMode) { busy = false; return; }
+      if (bd && !bgMode) {
+        bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">> \u601d\u8003\u4e2d <span id="cyoa-timer">1</span>s</div>';
+      }
+      if (genTimer) clearInterval(genTimer);
+      requestTimer = setInterval(function() {
+        if (curSeq !== genSeq || generationChatId !== lastChatId) {
+          clearInterval(requestTimer);
+          if (genTimer === requestTimer) genTimer = null;
+          return;
+        }
+        var sec = Math.ceil((Date.now() - requestStartTime) / 1000);
+        var el = doc.getElementById('cyoa-timer');
+        if (el) el.textContent = sec;
+        if (!busy) { clearInterval(requestTimer); if (genTimer === requestTimer) genTimer = null; }
+      }, 500);
+      genTimer = requestTimer;
+      try {
+        var recentMsg = '';
+        try {
+          var msgs = await tavo.message.find([]);
+          if (msgs && msgs.length >= 2) {
+            var last = msgs.slice(-2);
+            var lines = [];
+            for (var mi = 0; mi < last.length; mi++) {
+              var msg = last[mi];
+              var role = msg.role || 'user';
+              var content = (msg.content || '').slice(0, 120);
+              lines.push(role + ': ' + content);
+            }
+            recentMsg = '\n---\n\u6700\u8fd1\u6d88\u606f\uff1a\n' + lines.join('\n\n') + '\n---\n\u8bf7\u76f4\u63a5\u57fa\u4e8e\u4e0a\u8ff0\u6700\u8fd1\u6d88\u606f\u751f\u6210\u9009\u9879\uff0c\u786e\u4fdd\u6bcf\u4e2a\u9009\u9879\u90fd\u8d34\u5408\u5f53\u524d\u5267\u60c5\u3002';
+          }
+        } catch(e) {}
+        var template = promptsMap[currentStyle] || promptsMap.main;
+        var PROMPT = template.replace(/\{target\}/g, TARGET).replace(/\{charLimit\}/g, 18).replace(/\{recent\}/g, recentMsg);
+        var result = null;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+          try { result = await tavo.generate(PROMPT, { context: true }); break; } catch(e) {
+            if (attempt < 2) {
+              if (curSeq === genSeq && generationChatId === lastChatId && bd) bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">> \u91cd\u8bd5\u4e2d... (' + (attempt+1) + '/3)</div>';
+              await new Promise(function(r) { setTimeout(r, 2000); });
+            } else { throw e; }
+          }
+        }
+        clearInterval(requestTimer); if (genTimer === requestTimer) genTimer = null;
+        if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+        var items = parseSuggestions(result);
+        if (items.length < 5) {
+          try {
+            if (curSeq === genSeq && generationChatId === lastChatId && bd) bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">> \u91cd\u65b0\u89e3\u6790...</div>';
+            var retryResult = null;
+            for (var ra = 0; ra < 2; ra++) {
+              if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+              try { retryResult = await tavo.generate('\u76f4\u63a5\u5217\u51fa' + TARGET + '\u4e2a\u884c\u52a8\u9009\u9879\uff0c\u7528<suggestion>\u6807\u7b7e\u5305\u88f9\uff0c\u6bcf\u884c\u4e00\u4e2a\u3002' + recentMsg, { context: true }); break; } catch(re) {}
+            }
+            if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+            if (retryResult) items = parseSuggestions(retryResult);
+          } catch(re) {}
+        }
+        if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+        if (items.length === 0) { if (bd) bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">' + cyoaFailMsg({ message: 'parse: invalid' }) + '</div>'; console.warn('CYOA: zero items after retry'); busy = false; return; }
+        cachedItems = items;
+        var currentCount = 0;
+        try { currentCount = await tavo.message.count(); } catch(e) {}
+        if (curSeq !== genSeq || generationChatId !== lastChatId) return;
+        cachedMsgCount = currentCount;
+        genDuration = Math.floor((Date.now() - requestStartTime) / 1000);
+        if (curSeq === genSeq && generationChatId === lastChatId && isPanelOpen()) {
+          renderOptions(items);
+          var durEl = doc.getElementById('cyoa-dur');
+          if (durEl) durEl.textContent = '\u23f1 ' + genDuration + 's';
+        }
+      } catch(e) {
+        if (curSeq === genSeq && generationChatId === lastChatId && bd) bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">' + cyoaFailMsg(e) + '</div>';
+        console.warn('CYOA generation failed:', e);
+      } finally {
+        if (curSeq === genSeq) {
+          if (requestTimer) clearInterval(requestTimer);
+          if (genTimer === requestTimer) genTimer = null;
+          busy = false;
+          var rf = doc.getElementById('cyoa-rf');
+          if (rf) rf.style.opacity = '1';
+        }
+      }
+    }
+
+    // [PATCH] 系统提示列表 - 2026-07-24
+    var sysPrompts = [
+      { name: '\ud83d\udccb \u5267\u60c5\u8bf4\u660e', prompt: '<System:\u5f53\u524d\u60c5\u51b5\u8bf4\u660e>' },
+      { name: '\ud83d\udcca \u89d2\u8272\u72b6\u6001', prompt: '<System:\u5217\u51fa\u5f53\u524d\u6240\u6709\u89d2\u8272\u7684\u60c5\u7eea\u3001\u4f4d\u7f6e\u3001\u5173\u7cfb\u72b6\u6001>' },
+      { name: '\ud83d\udd0d \u4f0f\u7b14\u8ffd\u8e2a', prompt: '<System:\u5217\u51fa\u5f53\u524d\u6240\u6709\u672a\u89e3\u51b3\u7684\u4f0f\u7b14\u548c\u60ac\u5ff5>' },
+      { name: '\ud83d\udd2e \u5267\u60c5\u9884\u6d4b', prompt: '<System:\u9884\u6d4b\u63a5\u4e0b\u6765\u53ef\u80fd\u76843\u79cd\u5267\u60c5\u8d70\u5411>' },
+      { name: '\ud83e\udde0 \u60c5\u611f\u5206\u6790', prompt: '<System:\u5206\u6790\u5f53\u524d\u89d2\u8272\u7684\u60c5\u611f\u72b6\u6001\u548c\u5fc3\u7406\u6d3b\u52a8>' },
+      { name: '\u23f1\ufe0f \u65f6\u95f4\u7ebf', prompt: '<System:\u6309\u65f6\u95f4\u987a\u5e8f\u68b3\u7406\u5f53\u524d\u5267\u60c5\u7684\u5173\u952e\u8282\u70b9>' }
+    ];
+
+    function showSystemPrompts() {
+      var bd = doc.getElementById('cyoa-bd');
+      if (!bd) return;
+      bd.innerHTML = '';
+      bd.style.alignItems = 'stretch';
+      bd.style.justifyContent = 'flex-start';
+      for (var i = 0; i < sysPrompts.length; i++) {
+        var b = doc.createElement('button');
+        b.className = 'opt-btn';
+        b.textContent = sysPrompts[i].name;
+        (function(p) {
+          b.addEventListener('mouseenter', function() { b.style.background='rgba(255,255,255,0.06)'; });
+          b.addEventListener('mouseleave', function() { b.style.background='transparent'; });
+          b.addEventListener('click', async function(e) {
+            e.stopPropagation();
+            closePanel();
+            b.disabled = true; b.style.opacity = '0.4';
+            var clickChatId = lastChatId;
+            try {
+              var activeChat = await tavo.chat.current();
+              if (disposed || !activeChat || activeChat.id !== clickChatId) return;
+              await tavo.input.append(p);
+            } catch(ex) { console.warn('CYOA input update failed:', ex); }
+          });
+        })(sysPrompts[i].prompt);
+        bd.appendChild(b);
+      }
+    }
+    // [/PATCH]
+
+    // [PATCH] 改用 action bar 按钮 - 2026-07-24
+    async function togglePanel() {
+      var currentToggleSeq = ++toggleSeq;
+      if (isPanelOpen()) { closePanel(); return; }
+      try {
+        var activeChat = await tavo.chat.current();
+        if (disposed || currentToggleSeq !== toggleSeq || !activeChat) return;
+        if (activeChat.id !== lastChatId) {
+          genSeq++; busy = false; cachedItems = null; cachedMsgCount = 0; genDuration = 0;
+          if (genTimer) { clearInterval(genTimer); genTimer = null; }
+          lastChatId = activeChat.id;
+          lastMsgCount = await tavo.message.count();
+          if (disposed || currentToggleSeq !== toggleSeq) return;
+        }
+      } catch(e) { console.warn('CYOA chat sync failed:', e); return; }
+      if (disposed || currentToggleSeq !== toggleSeq) return;
+      var rp = doc.getElementById('rel-pn');
+      if (rp && rp.classList.contains('rel-open')) rp.classList.remove('rel-open');
+      openPanel();
+      showDefault();
+      var stale = false;
+      if (cachedItems && cachedItems.length > 0) {
+        try { var cnt = await tavo.message.count(); stale = (cnt !== cachedMsgCount); } catch(e) {}
+        if (disposed) return;
+      }
+      if (currentStyle === 'sys') {
+        showSystemPrompts();
+      } else if (cachedItems && cachedItems.length > 0 && !stale) {
+        renderOptions(cachedItems);
+        var de = doc.getElementById('cyoa-dur');
+        if (de && genDuration > 0) de.textContent = '\u23f1 ' + genDuration + 's';
+      } else if (busy) {
+        var bd = doc.getElementById('cyoa-bd');
+        if (bd) {
+          var elapsed = genStartTime ? Math.max(1, Math.ceil((Date.now() - genStartTime) / 1000)) : 1;
+          bd.innerHTML = '<div style="color:#888;font-size:14px;text-align:center">\u751f\u6210\u4e2d <span id="cyoa-timer">' + elapsed + '</span>s\uff0c\u8bf7\u7a0d\u5019</div>';
+        }
+      } else {
+        doGen();
+      }
+    }
+
+    function injectBtn() {
+      var bars = doc.querySelectorAll('.tav-action-bar');
+      var injected = false;
+      for (var i = 0; i < bars.length; i++) {
+        var bar = bars[i];
+        var nativeButtons = bar.querySelectorAll('button:not(.rel-tb):not(.cyoa-tb):not(#rel-tb):not(#cyoa-tb)');
+        if (!bar.isConnected || nativeButtons.length === 0) continue;
+        var btn = bar.querySelector('.cyoa-tb');
+        if (!btn) {
+          btn = doc.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tav-action-bar-button cyoa-tb';
+          btn.textContent = '\ud83c\udfb2';
+          btn.title = 'CYOA';
+          btn.addEventListener('click', function(e) { e.stopPropagation(); togglePanel(); });
+        }
+        // [PATCH] \u5267\u60c5\u6863\u6848\u5165\u53e3\u8ba9\u4f4d\uff1acyoa \u505c\u5728 story \u5de6\u4fa7\uff0c\u4e0d\u518d\u62a2\u5360\u6700\u53f3 - 2026-09-02
+        var storyBtn = bar.querySelector('.story-tb, #story-tb');
+        if (storyBtn) {
+          if (btn.nextElementSibling !== storyBtn) bar.insertBefore(btn, storyBtn);
+        } else if (btn !== bar.lastElementChild) {
+          bar.appendChild(btn);
+        }
+        // [/PATCH]
+        injected = true;
+      }
+      return injected;
+    }
+
+    var injectPending = false; var injectDelay = null; var injectFrame = null;
+    function scheduleInject() {
+      if (injectPending) return;
+      injectPending = true;
+      injectFrame = requestAnimationFrame(function() {
+        injectFrame = null;
+        if (disposed) return;
+        injectPending = false;
+        injectBtn();
+      });
+      if (injectDelay) clearTimeout(injectDelay);
+      injectDelay = setTimeout(function() { injectDelay = null; if (!disposed) injectBtn(); }, 120);
+    }
+    scheduleInject();
+    var observer = new MutationObserver(function(mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        var target = mutations[i].target;
+        if (target && target.nodeType === 1 && (target.matches('.tav-action-bar') || target.closest('.tav-action-bar'))) { scheduleInject(); return; }
+        var nodes = mutations[i].addedNodes;
+        for (var j = 0; j < nodes.length; j++) if (nodes[j].nodeType === 1 && (nodes[j].matches('.tav-action-bar') || nodes[j].querySelector('.tav-action-bar'))) { scheduleInject(); return; }
+      }
+    });
+    observer.observe(doc.body, { childList: true, subtree: true });
+    addCleanup(function() { observer.disconnect(); if (injectDelay) clearTimeout(injectDelay); if (injectFrame != null) cancelAnimationFrame(injectFrame); });
+    var injectFallbackTimer = setInterval(injectBtn, 5000);
+    addCleanup(function() { clearInterval(injectFallbackTimer); });
+    // [/PATCH]
+
+    try {
+      var outsideClickHandler = function(e) {
+        var openPicker = pn.querySelector('.cyoa-picker-open');
+        if (openPicker && !openPicker.contains(e.target)) openPicker.classList.remove('cyoa-picker-open');
+        if (pn.contains(e.target) || e.target.closest('.cyoa-tb')) return;
+        if (isPanelOpen()) closePanel(); else toggleSeq++;
+      };
+      doc.addEventListener('click', outsideClickHandler);
+      addCleanup(function() { doc.removeEventListener('click', outsideClickHandler); });
+    } catch(e) { console.error('CYOA init:', e); }
+
+    addCleanup(function() {
+      genSeq++; busy = false;
+      if (genTimer) clearInterval(genTimer);
+      var buttons = doc.querySelectorAll('.cyoa-tb,#cyoa-tb'); for (var i = 0; i < buttons.length; i++) buttons[i].remove();
+      var style = doc.getElementById('cyoa-ss'); if (style) style.remove();
+      if (pn.isConnected) pn.remove();
+    });
+
+  } catch(e) { console.error('CYOA init error:', e); }
+})();
+</script>
