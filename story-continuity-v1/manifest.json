@@ -1,0 +1,165 @@
+{
+  "specVersion": 2,
+  "id": "com.story.continuity",
+  "name": {
+    "$t": "plugin.name"
+  },
+  "version": "3.2.0",
+  "minAppVersion": "1.2.7",
+  "author": "sorrowmoil",
+  "description": {
+    "$t": "plugin.description"
+  },
+  "releaseNotes": {
+    "$t": "plugin.releaseNotes"
+  },
+  "cover": "1.jpeg",
+  "entry": "entry.js",
+  "localization": {
+    "defaultLocale": "zh-CN",
+    "resources": {
+      "zh-CN": "locales/zh-CN.json",
+      "en": "locales/en.json"
+    }
+  },
+  "permissions": [
+    "input",
+    "message",
+    "generate",
+    "variable"
+  ],
+  "contributes": {
+    "settings": {
+      "schema": [
+        {
+          "type": "info",
+          "text": {
+            "$t": "settings.info"
+          },
+          "icon": "info"
+        },
+        {
+          "type": "select",
+          "key": "rangeMode",
+          "label": {
+            "$t": "settings.range.label"
+          },
+          "default": "incremental",
+          "options": [
+            {
+              "value": "incremental",
+              "label": {
+                "$t": "settings.range.incremental"
+              }
+            },
+            {
+              "value": "recent",
+              "label": {
+                "$t": "settings.range.recent"
+              }
+            },
+            {
+              "value": "all",
+              "label": {
+                "$t": "settings.range.all"
+              }
+            }
+          ]
+        },
+        {
+          "type": "slider",
+          "key": "recentCount",
+          "label": {
+            "$t": "settings.recent.label"
+          },
+          "min": 10,
+          "max": 200,
+          "step": 5,
+          "default": 60
+        },
+        {
+          "type": "textarea",
+          "key": "extraInstruction",
+          "label": {
+            "$t": "settings.instruction.label"
+          }
+        },
+        {
+          "type": "divider"
+        },
+        {
+          "type": "switch",
+          "key": "memoryEnabled",
+          "label": {
+            "$t": "settings.memory.enabled"
+          },
+          "default": true
+        },
+        {
+          "type": "select",
+          "key": "summaryEvery",
+          "label": {
+            "$t": "settings.summary.label"
+          },
+          "default": "5",
+          "options": [
+            {
+              "value": "0",
+              "label": {
+                "$t": "settings.summary.manual"
+              }
+            },
+            {
+              "value": "1",
+              "label": {
+                "$t": "settings.summary.r1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "$t": "settings.summary.r2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "$t": "settings.summary.r3"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "$t": "settings.summary.r5"
+              }
+            },
+            {
+              "value": "10",
+              "label": {
+                "$t": "settings.summary.r10"
+              }
+            }
+          ]
+        },
+        {
+          "type": "slider",
+          "key": "memoryMaxChars",
+          "label": {
+            "$t": "settings.memory.max"
+          },
+          "min": 200,
+          "max": 2000,
+          "step": 100,
+          "default": 800
+        }
+      ]
+    },
+    "htmlFragments": [
+      {
+        "id": "story-archive-panel",
+        "src": "panel.html",
+        "mount": "/chat/body/end"
+      }
+    ]
+  }
+}

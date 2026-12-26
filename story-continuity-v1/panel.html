@@ -1,0 +1,509 @@
+<script>
+(function () {
+  try {
+    var doc = document;
+    if (typeof doc.__storyArchiveCleanup === 'function') try { doc.__storyArchiveCleanup(); } catch (e) {}
+    var cleanupFns = []; var disposed = false;
+    function addCleanup(fn) { cleanupFns.push(fn); }
+    doc.__storyArchiveCleanup = function () { disposed = true; for (var i = cleanupFns.length - 1; i >= 0; i--) try { cleanupFns[i](); } catch (e) {} cleanupFns = []; };
+
+    var i18n = tavo.plugin && tavo.plugin.i18n ? tavo.plugin.i18n : null;
+    function t(key, params) {
+      var value = key;
+      try { if (i18n) value = i18n.t(key, params); } catch (e) {}
+      if (params) for (var name in params) value = value.replace(new RegExp('\\{' + name + '\\}', 'g'), function () { return String(params[name]); });
+      return value;
+    }
+    function cfg(key, fb) {
+      try { var v = (tavo.plugin && tavo.plugin.config) ? tavo.plugin.config.get(key) : null; return (v == null || v === '') ? fb : v; } catch (e) { return fb; }
+    }
+
+    var oldPanel = doc.getElementById('story-archive-panel'); if (oldPanel) oldPanel.remove();
+    var oldStyle = doc.getElementById('story-archive-style'); if (oldStyle) oldStyle.remove();
+    var oldButtons = doc.querySelectorAll('#story-tb, .story-tb'); for (var oi = 0; oi < oldButtons.length; oi++) oldButtons[oi].remove();
+    var style = doc.createElement('style'); style.id = 'story-archive-style';
+    style.textContent = '#story-archive-panel{display:flex;flex-direction:column;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));height:min(620px,calc(100vh - 90px));z-index:9999999;opacity:0;visibility:hidden;pointer-events:none;scale:.975;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:15px;background:linear-gradient(155deg,rgba(32,32,35,.97),rgba(16,16,18,.98));box-shadow:inset 0 1px rgba(255,255,255,.07),0 22px 60px rgba(0,0,0,.42);color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;transition:opacity .2s ease,scale .24s cubic-bezier(.22,.61,.36,1),visibility 0s linear .24s}#story-archive-panel.sa-open{opacity:1;visibility:visible;pointer-events:auto;scale:1;transition-delay:0s}#story-archive-panel.sa-dragging{transition:none!important}.sa-head{display:flex;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.025)}.sa-title{font-size:14px;font-weight:650;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sa-action{width:28px;height:28px;flex:none;border:0;border-radius:8px;background:rgba(255,255,255,.06);color:rgba(255,255,255,.65);font-size:14px;cursor:pointer;line-height:1}.sa-action:active{transform:scale(.93)}.sa-action.sa-primary{background:rgba(10,132,255,.22);color:#fff}.sa-tabs{display:flex;gap:6px;padding:8px 10px 2px}.sa-tab{flex:1;border:0;border-radius:9px;padding:7px 4px;background:rgba(255,255,255,.05);color:rgba(255,255,255,.62);font-size:12px;font-weight:600;cursor:pointer;transition:background .15s ease,color .15s ease}.sa-tab.sa-active{background:rgba(10,132,255,.28);color:#fff}.sa-tab-count{font-size:10px;opacity:.6;margin-left:4px}.sa-body{flex:1;overflow-y:auto;padding:8px 10px;animation:saIn .22s ease}.sa-hint{text-align:center;color:rgba(255,255,255,.35);font-size:10px;margin:1px 0 8px}.sa-category{margin-bottom:8px;border:1px solid rgba(255,255,255,.07);border-radius:11px;background:rgba(255,255,255,.025);overflow:hidden}.sa-category-head{display:flex;align-items:center;padding:9px 10px;cursor:pointer}.sa-category-title{font-size:12px;font-weight:600;flex:1}.sa-count{font-size:10px;color:rgba(255,255,255,.35);margin-right:7px}.sa-chevron{font-size:9px;color:rgba(255,255,255,.35);transition:transform .16s ease}.sa-category.sa-collapsed .sa-chevron{transform:rotate(-90deg)}.sa-category-list{display:block}.sa-category.sa-collapsed .sa-category-list{display:none}.sa-entry{padding:9px 10px;border-top:1px solid rgba(255,255,255,.055);transition:background .15s ease}.sa-entry:hover{background:rgba(255,255,255,.04)}.sa-entry-top{display:flex;align-items:flex-start;gap:6px;cursor:pointer}.sa-entry-main{flex:1;min-width:0}.sa-entry-title{font-size:12px;color:rgba(255,255,255,.86);margin-bottom:4px;word-break:break-word}.sa-entry-detail{font-size:11px;line-height:1.5;color:rgba(255,255,255,.48);word-break:break-word}.sa-meta{display:flex;gap:5px;margin-top:6px}.sa-pill{padding:2px 6px;border-radius:999px;background:rgba(255,255,255,.06);font-size:9px;color:rgba(255,255,255,.42)}.sa-pill.sa-locked{background:rgba(255,180,60,.16);color:#ffc46b}.sa-importance{color:#ffd166}.sa-entry-ops{display:flex;gap:2px;flex:none;padding-top:2px}.sa-op{width:24px;height:24px;border:0;border-radius:7px;background:rgba(255,255,255,.05);color:rgba(255,255,255,.55);font-size:12px;cursor:pointer;line-height:1}.sa-op:hover{background:rgba(255,255,255,.14);color:#fff}.sa-op.sa-del:hover{background:rgba(255,80,80,.28);color:#ff9d9d}.sa-empty,.sa-loading{text-align:center;color:rgba(255,255,255,.45);font-size:12px;padding:40px 15px}.sa-toast{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:40;padding:8px 12px;border-radius:9px;background:rgba(35,35,38,.96);border:1px solid rgba(255,255,255,.1);color:#fff;font-size:11px;box-shadow:0 8px 28px rgba(0,0,0,.45);max-width:calc(100% - 24px);text-align:center;word-break:break-word}.sa-toast.sa-toast-error{background:rgba(130,45,45,.96);border-color:rgba(255,110,110,.45);color:#ffdcdc}.sa-error{display:flex;align-items:flex-start;gap:8px;margin:8px 10px 0;padding:9px 10px;border:1px solid rgba(255,110,110,.4);border-radius:10px;background:rgba(140,45,45,.28);color:#ffdcdc;font-size:11px;line-height:1.5;flex:none}.sa-error-icon{flex:none;font-size:12px}.sa-error-text{flex:1;min-width:0;word-break:break-word}.sa-error-close{flex:none;width:20px;height:20px;border:0;border-radius:6px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.7);font-size:13px;cursor:pointer;line-height:1}.sa-mask{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);border-radius:15px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:saIn .18s ease}.sa-editor{width:min(360px,calc(100% - 40px));max-height:calc(100% - 40px);overflow-y:auto;background:linear-gradient(155deg,rgba(45,45,50,.99),rgba(24,24,28,.99));border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.5);font-size:13px}.sa-editor h4{margin:0 0 12px;font-size:14px;font-weight:650;color:#fff}.sa-field{margin-bottom:12px}.sa-field label{display:block;font-size:11px;color:rgba(255,255,255,.55);margin-bottom:5px}.sa-field input,.sa-field textarea,.sa-field select{width:100%;box-sizing:border-box;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#fff;font-size:13px;font-family:inherit;padding:7px 9px;outline:none}.sa-field input:focus,.sa-field textarea:focus,.sa-field select:focus{border-color:rgba(10,132,255,.6)}.sa-field textarea{min-height:70px;resize:vertical}.sa-field select option{background:#222}.sa-row{display:flex;gap:10px}.sa-row .sa-field{flex:1}.sa-editor-actions{display:flex;gap:8px;margin-top:4px}.sa-btn{flex:1;border:0;border-radius:9px;padding:8px 10px;font-size:13px;cursor:pointer;background:rgba(255,255,255,.1);color:#fff}.sa-btn.sa-primary{background:rgba(10,132,255,.3);color:#fff}.sa-btn.sa-danger{background:rgba(255,80,80,.2);color:#ff9d9d}.sa-btn:active{transform:scale(.97)}.sa-lockrow{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:12px;color:rgba(255,255,255,.7)}.sa-lockrow input{width:auto}.sa-confirm-msg{margin-bottom:14px}.sa-confirm-title{font-size:13px;font-weight:600;color:#fff;word-break:break-word;margin-bottom:6px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.05)}.sa-confirm-sub{font-size:12px;color:rgba(255,255,255,.6);line-height:1.5}@keyframes saIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){#story-archive-panel,.sa-action,.sa-tab,.sa-entry,.sa-chevron,.sa-mask,.sa-editor{transition:none!important}.sa-body{animation:none!important}.sa-mask{animation:none!important}}';
+    doc.head.appendChild(style);
+
+    var panel = doc.createElement('div'); panel.id = 'story-archive-panel'; doc.body.appendChild(panel);
+    var STORE_KEY = 'storyArchiveV1'; var REBUILD_KEY = 'storyArchiveRebuildAt'; var DIRTY_KEY = 'storyArchiveDirtyAt';
+    var CATEGORIES = ['events', 'promises', 'secrets', 'goals', 'locations', 'items', 'abilities'];
+    // [PATCH] 分类专属状态语义 - 2026-09-03
+    var STORY_CATS = { events: 1, promises: 1, secrets: 1, goals: 1, locations: 1 };
+    var STATUS_BY_CAT = {
+      story: ['open', 'progress', 'resolved', 'paused'],
+      items: ['held', 'used', 'consumed', 'lost'],
+      abilities: ['mastered', 'awakening', 'awakened', 'restricted', 'lost']
+    };
+    function categoryGroup(key) {
+      if (key === 'items') return 'items';
+      if (key === 'abilities') return 'abilities';
+      return 'story';
+    }
+    function defaultStatusFor(key) {
+      var g = categoryGroup(key);
+      return STATUS_BY_CAT[g][0];
+    }
+    function statusOptionsFor(key) {
+      return STATUS_BY_CAT[categoryGroup(key)];
+    }
+    function validStatus(key, status) {
+      var opts = statusOptionsFor(key);
+      return opts.indexOf(status) >= 0 ? status : defaultStatusFor(key);
+    }
+    // [/PATCH]
+    var VIEWS = [
+      { key: 'story', emoji: '📖', cats: ['events', 'promises', 'secrets', 'goals', 'locations'] },
+      { key: 'inventory', emoji: '🎒', cats: ['items'] },
+      { key: 'abilities', emoji: '⚔️', cats: ['abilities'] }
+    ];
+    var state = { chatId: null, view: 'story', archive: emptyArchive(), store: null, busy: false, seq: 0, collapsed: {}, processedCount: 0, lastAutoAt: 0, editing: null, errorMsg: null };
+    var pollTimer = null; var injectTimer = null;
+
+    function emptyArchive() { var out = {}; CATEGORIES.forEach(function (k) { out[k] = []; }); return out; }
+
+    function showToast(message, isError) {
+      if (disposed || !panel.isConnected) return;
+      var old = panel.querySelector('.sa-toast');
+      if (old) old.remove();
+      var toast = doc.createElement('div'); toast.className = 'sa-toast' + (isError ? ' sa-toast-error' : '');
+      toast.textContent = message; panel.appendChild(toast);
+      setTimeout(function () { if (toast.isConnected) toast.remove(); }, isError ? 4000 : 1800);
+    }
+    function showError(message) { showToast(message, true); }
+
+    // [PATCH] 故障码人性化映射/转义 - 2026-09-03
+    function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function faultOf(err) {
+      var msg = String((err && (err.message || err.code)) || err || '').toLowerCase();
+      if (/timeout|timed ?out|abort|network|fetch|econn|socket|超时|网络/.test(msg)) return { code: 'SA_TIMEOUT', key: 'panel.fault.timeout' };
+      if (/json|parse|syntax|invalid|格式|解析|无法/.test(msg)) return { code: 'SA_PARSE', key: 'panel.fault.parse' };
+      if (/429|rate.?limit|quota|限流|频繁/.test(msg)) return { code: 'SA_RATE', key: 'panel.fault.rate' };
+      if (/empty|no content|无|未返回|空/.test(msg)) return { code: 'SA_EMPTY', key: 'panel.fault.empty' };
+      return { code: 'SA_UNKNOWN', key: 'panel.fault.unknown' };
+    }
+    function faultText(err) {
+      var f = faultOf(err);
+      return t('panel.failed') + ' · ' + t(f.key) + ' · ' + t('panel.fault.code', { code: f.code });
+    }
+    // [/PATCH]
+
+    function currentStoreCount() { return state.store ? (Number(state.store.lastMessageCount) || 0) : 0; }
+    function hasNewMessages() {
+      var d = 0; try { d = Number(tavo.get(DIRTY_KEY)) || 0; } catch (e) {}
+      return d > (state.lastDirty || 0);
+    }
+    function needRebuild() {
+      var r = 0; try { r = Number(tavo.get(REBUILD_KEY)) || 0; } catch (e) {}
+      return state.store && r > (Number(state.store.rebuildAt) || 0);
+    }
+    // [PATCH] 后台自动总结频率门槛 - 2026-09-03
+    function summaryRounds() {
+      var v = Number(cfg('summaryEvery', '5')) || 0;
+      return Math.max(0, v);
+    }
+    // 1 轮 = 1 用户消息 + 1 角色消息 = 2 条消息
+    function roundsToMessages(rounds) { return rounds * 2; }
+    // [/PATCH]
+
+    async function loadCurrentChat() {
+      var chat = await tavo.chat.current(); if (!chat || disposed) return false;
+      if (state.chatId !== chat.id) { state.chatId = chat.id; restoreStore(); }
+      return true;
+    }
+    function restoreStore() {
+      var saved = null; try { saved = tavo.get(STORE_KEY); } catch (e) {}
+      state.store = saved && saved.version === 1 ? saved : null;
+      state.archive = sanitizeArchive(state.store && state.store.archive);
+      state.lastDirty = 0; try { state.lastDirty = Number(tavo.get(DIRTY_KEY)) || 0; } catch (e) {}
+      state.processedCount = currentStoreCount();
+      state.collapsed = {};
+      state.editing = null;
+      state.errorMsg = null;
+    }
+    function saveStore(count, rebuildAt) {
+      state.store = { version: 1, lastMessageId: null, lastMessageCount: count, rebuildAt: Number(rebuildAt) || 0, archive: state.archive, updatedAt: new Date().toISOString() };
+      tavo.set(STORE_KEY, state.store);
+      state.processedCount = count;
+      state.lastDirty = 0; try { state.lastDirty = Number(tavo.get(DIRTY_KEY)) || 0; } catch (e) {}
+    }
+    function persistManual() {
+      // 手动编辑后保存：沿用已处理消息计数，避免触发重复整理
+      var count = currentStoreCount();
+      var rebuildAt = 0; try { rebuildAt = Number(tavo.get(REBUILD_KEY)) || 0; } catch (e) {}
+      saveStore(count || 0, rebuildAt);
+    }
+
+    function enableDrag(handle) {
+      handle.style.touchAction = 'none'; var drag = null;
+      handle.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; var rect = panel.getBoundingClientRect(); drag = { id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top }; panel.classList.add('sa-dragging'); panel.style.left = rect.left + 'px'; panel.style.top = rect.top + 'px'; panel.style.transform = 'none'; handle.setPointerCapture(e.pointerId); });
+      handle.addEventListener('pointermove', function (e) { if (!drag || drag.id !== e.pointerId) return; panel.style.left = Math.max(8, Math.min(window.innerWidth - panel.offsetWidth - 8, e.clientX - drag.x)) + 'px'; panel.style.top = Math.max(8, Math.min(window.innerHeight - panel.offsetHeight - 8, e.clientY - drag.y)) + 'px'; });
+      function end(e) { if (!drag || drag.id !== e.pointerId) return; drag = null; panel.classList.remove('sa-dragging'); }
+      handle.addEventListener('pointerup', end); handle.addEventListener('pointercancel', end); handle.addEventListener('lostpointercapture', end);
+    }
+
+    function totalOf(archive) { return CATEGORIES.reduce(function (s, k) { return s + (archive[k] ? archive[k].length : 0); }, 0); }
+    function viewTotal(viewKey) {
+      var v = null; for (var i = 0; i < VIEWS.length; i++) if (VIEWS[i].key === viewKey) { v = VIEWS[i]; break; }
+      if (!v) return 0;
+      return v.cats.reduce(function (s, k) { return s + (state.archive[k] ? state.archive[k].length : 0); }, 0);
+    }
+
+    function render() {
+      panel.innerHTML = '';
+      var head = doc.createElement('div'); head.className = 'sa-head';
+      var title = doc.createElement('div'); title.className = 'sa-title'; title.textContent = t('panel.title'); head.appendChild(title);
+      var add = doc.createElement('button'); add.className = 'sa-action sa-primary'; add.type = 'button'; add.textContent = '＋'; add.title = t('panel.add'); add.addEventListener('click', function (e) { e.stopPropagation(); openEditor(null); }); head.appendChild(add);
+      var refresh = doc.createElement('button'); refresh.className = 'sa-action'; refresh.type = 'button'; refresh.textContent = '⟳'; refresh.title = t('panel.refresh'); refresh.addEventListener('click', function (e) { e.stopPropagation(); updateArchive(true); }); head.appendChild(refresh);
+      var close = doc.createElement('button'); close.className = 'sa-action'; close.type = 'button'; close.textContent = '×'; close.title = t('panel.close'); close.addEventListener('click', function (e) { e.stopPropagation(); closePanel(); }); head.appendChild(close);
+      panel.appendChild(head); enableDrag(head);
+      // [PATCH] 报错收敛到面板内部 - 2026-09-03
+      if (state.errorMsg) {
+        var errBanner = doc.createElement('div'); errBanner.className = 'sa-error';
+        var errIcon = doc.createElement('span'); errIcon.className = 'sa-error-icon'; errIcon.textContent = '⚠'; errBanner.appendChild(errIcon);
+        var errText = doc.createElement('span'); errText.className = 'sa-error-text'; errText.textContent = state.errorMsg; errBanner.appendChild(errText);
+        var errClose = doc.createElement('button'); errClose.type = 'button'; errClose.className = 'sa-error-close'; errClose.textContent = '×'; errClose.title = t('panel.close'); errClose.addEventListener('click', function (e) { e.stopPropagation(); state.errorMsg = null; render(); }); errBanner.appendChild(errClose);
+        panel.appendChild(errBanner);
+      }
+      // [/PATCH]
+      var tabs = doc.createElement('div'); tabs.className = 'sa-tabs';
+      VIEWS.forEach(function (v) {
+        var b = doc.createElement('button'); b.type = 'button'; b.className = 'sa-tab' + (state.view === v.key ? ' sa-active' : '');
+        var emoji = doc.createElement('span'); emoji.textContent = v.emoji + ' '; b.appendChild(emoji);
+        var label = doc.createElement('span'); label.textContent = t('view.' + v.key); b.appendChild(label);
+        var c = doc.createElement('span'); c.className = 'sa-tab-count'; c.textContent = String(viewTotal(v.key)); b.appendChild(c);
+        b.addEventListener('click', function (e) { e.stopPropagation(); state.view = v.key; render(); });
+        tabs.appendChild(b);
+      });
+      panel.appendChild(tabs);
+      var body = doc.createElement('div'); body.className = 'sa-body'; panel.appendChild(body);
+      if (state.busy) { var loading = doc.createElement('div'); loading.className = 'sa-loading'; loading.textContent = t('panel.loading'); body.appendChild(loading); return; }
+      var active = null; for (var i = 0; i < VIEWS.length; i++) if (VIEWS[i].key === state.view) { active = VIEWS[i]; break; }
+      var shownCats = active ? active.cats : [];
+      var shownTotal = 0; shownCats.forEach(function (k) { shownTotal += (state.archive[k] ? state.archive[k].length : 0); });
+      if (!shownTotal) {
+        var empty = doc.createElement('div'); empty.className = 'sa-empty';
+        var emptyMsg = doc.createElement('div'); emptyMsg.textContent = t('panel.empty'); empty.appendChild(emptyMsg);
+        body.appendChild(empty); return;
+      }
+      var hint = doc.createElement('div'); hint.className = 'sa-hint'; hint.textContent = t('panel.hint.edit'); body.appendChild(hint);
+      shownCats.forEach(function (key) { if (state.archive[key] && state.archive[key].length) body.appendChild(renderCategory(key)); });
+    }
+
+    function renderCategory(key) {
+      var section = doc.createElement('section'); section.className = 'sa-category' + (state.collapsed[key] ? ' sa-collapsed' : '');
+      var head = doc.createElement('div'); head.className = 'sa-category-head';
+      var title = doc.createElement('div'); title.className = 'sa-category-title'; title.textContent = t('category.' + key); head.appendChild(title);
+      var count = doc.createElement('span'); count.className = 'sa-count'; count.textContent = String(state.archive[key].length); head.appendChild(count);
+      var chevron = doc.createElement('span'); chevron.className = 'sa-chevron'; chevron.textContent = '▼'; head.appendChild(chevron);
+      head.addEventListener('click', function () { state.collapsed[key] = !state.collapsed[key]; section.classList.toggle('sa-collapsed', state.collapsed[key]); }); section.appendChild(head);
+      var list = doc.createElement('div'); list.className = 'sa-category-list';
+      state.archive[key].forEach(function (entry) { list.appendChild(renderEntry(key, entry)); }); section.appendChild(list); return section;
+    }
+
+    function renderEntry(catKey, entry) {
+      var row = doc.createElement('div'); row.className = 'sa-entry';
+      var top = doc.createElement('div'); top.className = 'sa-entry-top';
+      var main = doc.createElement('div'); main.className = 'sa-entry-main';
+      var title = doc.createElement('div'); title.className = 'sa-entry-title'; title.textContent = entry.title; main.appendChild(title);
+      var detail = doc.createElement('div'); detail.className = 'sa-entry-detail'; detail.textContent = entry.detail; main.appendChild(detail);
+      var metaWrap = doc.createElement('div'); metaWrap.className = 'sa-meta'; metaWrap.style.cssText = 'margin-top:6px';
+      var st = doc.createElement('span'); st.className = 'sa-pill' + (entry.locked ? ' sa-locked' : ''); st.textContent = entry.locked ? t('status.locked') : t('status.' + entry.status); metaWrap.appendChild(st);
+      var imp = doc.createElement('span'); imp.className = 'sa-pill sa-importance'; imp.textContent = '★'.repeat(entry.importance); metaWrap.appendChild(imp);
+      main.appendChild(metaWrap);
+      top.appendChild(main);
+      var ops = doc.createElement('div'); ops.className = 'sa-entry-ops';
+      var editBtn = doc.createElement('button'); editBtn.type = 'button'; editBtn.className = 'sa-op'; editBtn.textContent = '✎'; editBtn.title = t('panel.edit'); editBtn.addEventListener('click', function (e) { e.stopPropagation(); openEditor({ cat: catKey, entry: entry }); }); ops.appendChild(editBtn);
+      var delBtn = doc.createElement('button'); delBtn.type = 'button'; delBtn.className = 'sa-op sa-del'; delBtn.textContent = '🗑'; delBtn.title = t('panel.delete'); delBtn.addEventListener('click', function (e) { e.stopPropagation(); deleteEntry(catKey, entry); }); ops.appendChild(delBtn);
+      top.appendChild(ops); row.appendChild(top);
+      main.addEventListener('click', async function () { var chatId = state.chatId; try { var chat = await tavo.chat.current(); if (!chat || chat.id !== chatId) return; await tavo.input.append('\n【' + entry.title + '】' + entry.detail); showToast(t('panel.inserted', { title: entry.title })); } catch (e) {} });
+      return row;
+    }
+
+    // [PATCH] 编辑弹层：新建/编辑 + 锁定 - 2026-09-03
+    function openEditor(context) {
+      var cat = context ? context.cat : currentCategoryForView();
+      var entry = context ? context.entry : null;
+      if (disposed || !panel.classList.contains('sa-open')) return;
+      var mask = doc.createElement('div'); mask.className = 'sa-mask';
+      var box = doc.createElement('div'); box.className = 'sa-editor';
+      var h = doc.createElement('h4'); h.textContent = entry ? t('panel.edit') + ' · ' + t('category.' + cat) : t('panel.add') + ' · ' + t('category.' + cat); box.appendChild(h);
+      var fTitle = doc.createElement('div'); fTitle.className = 'sa-field';
+      var lTitle = doc.createElement('label'); lTitle.textContent = t('panel.editor.title'); fTitle.appendChild(lTitle);
+      var iTitle = doc.createElement('input'); iTitle.type = 'text'; iTitle.maxLength = 100; iTitle.value = entry ? entry.title : ''; fTitle.appendChild(iTitle); box.appendChild(fTitle);
+      var fDetail = doc.createElement('div'); fDetail.className = 'sa-field';
+      var lDetail = doc.createElement('label'); lDetail.textContent = t('panel.editor.detail'); fDetail.appendChild(lDetail);
+      var iDetail = doc.createElement('textarea'); iDetail.maxLength = 600; iDetail.value = entry ? entry.detail : ''; fDetail.appendChild(iDetail); box.appendChild(fDetail);
+      var row2 = doc.createElement('div'); row2.className = 'sa-row';
+      var fStatus = doc.createElement('div'); fStatus.className = 'sa-field';
+      var lStatus = doc.createElement('label'); lStatus.textContent = t('panel.editor.status'); fStatus.appendChild(lStatus);
+      var iStatus = doc.createElement('select');
+      var opts = statusOptionsFor(cat);
+      var curStatus = entry ? validStatus(cat, entry.status) : defaultStatusFor(cat);
+      for (var si = 0; si < opts.length; si++) { var o = doc.createElement('option'); o.value = opts[si]; o.textContent = t('status.' + opts[si]); if (opts[si] === curStatus) o.selected = true; iStatus.appendChild(o); }
+      fStatus.appendChild(iStatus); row2.appendChild(fStatus);
+      var fImp = doc.createElement('div'); fImp.className = 'sa-field';
+      var lImp = doc.createElement('label'); lImp.textContent = t('panel.editor.importance'); fImp.appendChild(lImp);
+      var iImp = doc.createElement('select');
+      for (var ii = 1; ii <= 3; ii++) { var oi = doc.createElement('option'); oi.value = String(ii); oi.textContent = '★'.repeat(ii); if (ii === (entry ? entry.importance : 1)) oi.selected = true; iImp.appendChild(oi); }
+      fImp.appendChild(iImp); row2.appendChild(fImp); box.appendChild(row2);
+      var lockrow = doc.createElement('label'); lockrow.className = 'sa-lockrow';
+      var iLock = doc.createElement('input'); iLock.type = 'checkbox'; iLock.checked = !!(entry && entry.locked); lockrow.appendChild(iLock);
+      var lockSpan = doc.createElement('span'); lockSpan.textContent = t('panel.locked') + ' · ' + t('panel.lock.tip'); lockrow.appendChild(lockSpan); box.appendChild(lockrow);
+      var actions = doc.createElement('div'); actions.className = 'sa-editor-actions';
+      var cancelBtn = doc.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'sa-btn'; cancelBtn.textContent = t('panel.cancel'); cancelBtn.addEventListener('click', function () { mask.remove(); }); actions.appendChild(cancelBtn);
+      var saveBtn = doc.createElement('button'); saveBtn.type = 'button'; saveBtn.className = 'sa-btn sa-primary'; saveBtn.textContent = t('panel.save');
+      saveBtn.addEventListener('click', function () {
+        var title = iTitle.value.trim(); var detail = iDetail.value.trim();
+        if (!title || !detail) { showToast(t('panel.required')); return; }
+        var importance = Math.max(1, Math.min(3, Number(iImp.value) || 1));
+        var status = iStatus.value;
+        var newEntry = { id: entry ? entry.id : genId(cat), title: title, detail: detail, status: validStatus(cat, status), importance: importance, locked: iLock.checked };
+        if (entry) {
+          var arr = state.archive[cat];
+          for (var i = 0; i < arr.length; i++) if (arr[i].id === entry.id) { arr[i] = newEntry; break; }
+        } else {
+          state.archive[cat].unshift(newEntry);
+        }
+        persistManual();
+        mask.remove(); showToast(t('panel.saved'));
+        render();
+      }); actions.appendChild(saveBtn);
+      box.appendChild(actions); mask.appendChild(box); panel.appendChild(mask);
+      iTitle.focus();
+      mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
+    }
+    function currentCategoryForView() {
+      var v = null; for (var i = 0; i < VIEWS.length; i++) if (VIEWS[i].key === state.view) { v = VIEWS[i]; break; }
+      return (v && v.cats[0]) || 'events';
+    }
+    function genId(cat) {
+      var n = 0; try { n = Number(tavo.get(STORE_KEY + ':seq')) || 0; } catch (e) {}
+      n += 1; try { tavo.set(STORE_KEY + ':seq', n); } catch (e) {}
+      return cat + '-' + n + '-' + String(Date.now() % 100000);
+    }
+    function deleteEntry(cat, entry) {
+      if (disposed || !panel.classList.contains('sa-open')) return;
+      // 居中的删除确认对话框，复用编辑器蒙层样式
+      var mask = doc.createElement('div'); mask.className = 'sa-mask';
+      var box = doc.createElement('div'); box.className = 'sa-editor';
+      var h = doc.createElement('h4'); h.textContent = t('panel.delete'); box.appendChild(h);
+      var msg = doc.createElement('div'); msg.className = 'sa-confirm-msg';
+      var titleP = doc.createElement('div'); titleP.className = 'sa-confirm-title'; titleP.textContent = entry.title; msg.appendChild(titleP);
+      var sub = doc.createElement('div'); sub.className = 'sa-confirm-sub'; sub.textContent = t('panel.delete.confirm', { title: entry.title }); msg.appendChild(sub);
+      box.appendChild(msg);
+      var actions = doc.createElement('div'); actions.className = 'sa-editor-actions';
+      var cancelBtn = doc.createElement('button'); cancelBtn.type = 'button'; cancelBtn.className = 'sa-btn'; cancelBtn.textContent = t('panel.cancel'); cancelBtn.addEventListener('click', function () { mask.remove(); }); actions.appendChild(cancelBtn);
+      var delBtn = doc.createElement('button'); delBtn.type = 'button'; delBtn.className = 'sa-btn sa-danger'; delBtn.textContent = t('panel.delete');
+      delBtn.addEventListener('click', function () {
+        var arr = state.archive[cat];
+        for (var i = 0; i < arr.length; i++) if (arr[i].id === entry.id) { arr.splice(i, 1); break; }
+        persistManual(); mask.remove(); showToast(t('panel.deleted')); render();
+      }); actions.appendChild(delBtn);
+      box.appendChild(actions); mask.appendChild(box); panel.appendChild(mask);
+      mask.addEventListener('click', function (e) { if (e.target === mask) mask.remove(); });
+    }
+    // [/PATCH]
+
+    function formatMessage(message) { return (message.characterId != null ? 'character#' + message.characterId : (message.role || 'user')) + ': ' + String(message.content || '').slice(0, 400); }
+    function parseArchive(result) { var text = String(result || '').trim(), data = null; try { data = JSON.parse(text); } catch (e) { var match = text.match(/\{[\s\S]*\}/); if (match) try { data = JSON.parse(match[0]); } catch (_) {} } return data ? sanitizeArchive(data) : null; }
+    function sanitizeArchive(data) {
+      var output = emptyArchive(); CATEGORIES.forEach(function (key) { var values = data && Array.isArray(data[key]) ? data[key] : []; output[key] = values.slice(0, 20).map(function (item, index) {
+        var status = validStatus(key, item && item.status);
+        return { id: String(item && item.id || key + '-' + index), title: String(item && item.title || '').slice(0, 60), detail: String(item && item.detail || '').slice(0, 300), status: status, importance: Math.max(1, Math.min(3, Number(item && item.importance) || 1)), locked: !!(item && item.locked) };
+      }).filter(function (item) { return item.title && item.detail; }); }); return output;
+    }
+    // [PATCH] 压缩发送给模型的档案：仅传必要字段、截短详情 - 2026-09-03
+    function compactArchive(archive) {
+      var out = {}; CATEGORIES.forEach(function (key) {
+        var items = archive[key] || [];
+        out[key] = items.map(function (it) {
+          var o = { id: it.id, title: it.title, detail: String(it.detail || '').slice(0, 120) };
+          // 默认/常见状态省略；locked 必须保留，提示模型勿改
+          if (it.status && it.status !== defaultStatusFor(key)) o.status = it.status;
+          if (it.locked) o.locked = true;
+          if (it.importance && it.importance !== 1) o.importance = it.importance;
+          return o;
+        });
+      });
+      return out;
+    }
+    // [/PATCH]
+
+    async function updateArchive(manual) {
+      if (state.busy || !(await loadCurrentChat())) return;
+      var seq = ++state.seq; var chatId = state.chatId; state.busy = true; state.errorMsg = null; render();
+      try {
+        var messages = await tavo.message.find([]); if (disposed || seq !== state.seq || chatId !== state.chatId) return; messages = messages || [];
+        var total = messages.length;
+        var rebuildAt = Number(tavo.get(REBUILD_KEY)) || 0;
+        var mode = String(cfg('rangeMode', 'incremental'));
+        var recentCount = Math.max(1, Number(cfg('recentCount', 60)) || 60);
+        var start = -1;
+        var needsReset = !state.store || (state.store && rebuildAt > (Number(state.store.rebuildAt) || 0));
+        var wantsReset = needsReset || (manual && (mode === 'recent' || mode === 'all'));
+        // 锁定保护：整个整理过程都保留 locked 条目，防止模型改写/删除
+        var lockedBackup = collectLocked();
+        if (wantsReset) {
+          state.store = null;
+          state.archive = emptyArchive();
+          mergeLocked(lockedBackup);
+        }
+        if (mode === 'recent' && wantsReset) {
+          start = Math.max(0, total - recentCount);
+        } else if (wantsReset) {
+          start = 0;
+        } else {
+          var processed = Math.min(Number(state.store.lastMessageCount) || 0, total);
+          start = processed;
+        }
+        if (start < 0) start = 0;
+        if (start >= total) { if (manual) { state.busy = false; if (panel.classList.contains('sa-open')) render(); showToast(t('panel.noNew')); } else { state.busy = false; } return; }
+        var batchCap = (mode === 'recent' && manual) ? 8 : 6;
+        var extra = String(cfg('extraInstruction', '') || '');
+        for (var batchIndex = 0; batchIndex < batchCap && start < total; batchIndex++) {
+          var batch = messages.slice(start, start + 30);
+          var promptText = t('prompt.archive', { archive: JSON.stringify(compactArchive(state.archive)), messages: batch.map(formatMessage).join('\n') });
+          if (extra) promptText += '\n\n' + extra;
+          var result = await tavo.generate(promptText, {}); if (disposed || seq !== state.seq || chatId !== state.chatId) return;
+          var current = await tavo.chat.current(); if (!current || current.id !== chatId) return;
+          var parsed = parseArchive(result); if (!parsed) throw new Error('Invalid archive'); state.archive = parsed;
+          // 锁定条目以用户维护的版本为准，模型返回的同 id 副本一律丢弃
+          mergeLocked(lockedBackup);
+          var newCount = Math.min(total, start + batch.length); saveStore(newCount, rebuildAt); start = newCount;
+        }
+        state.busy = false;
+        if (panel.classList.contains('sa-open')) render();
+        if (manual && start < total) showToast(t('panel.more'));
+      } catch (e) { console.error('Story archive:', e); state.errorMsg = faultText(e); }
+      finally { if (seq === state.seq) { state.busy = false; if (panel.classList.contains('sa-open')) render(); } }
+    }
+
+    // [PATCH] 锁定保护：全量重建时保留 locked 条目 - 2026-09-03
+    function collectLocked() {
+      var out = emptyArchive();
+      CATEGORIES.forEach(function (key) { out[key] = (state.archive[key] || []).filter(function (it) { return it.locked; }); });
+      return out;
+    }
+    function mergeLocked(backup) {
+      CATEGORIES.forEach(function (key) {
+        var existing = state.archive[key] || [];
+        var locked = backup[key] || [];
+        if (!locked.length) return;
+        // 模型返回的同 id 锁定副本丢弃，用户维护版本放回并置顶
+        var idSet = {}; locked.forEach(function (it) { idSet[it.id] = true; });
+        existing = existing.filter(function (it) { return !idSet[it.id]; });
+        state.archive[key] = locked.concat(existing).slice(0, 20);
+      });
+    }
+    // [/PATCH]
+
+    function openPanel() {
+      var rel = doc.getElementById('rel-pn'); if (rel && rel.classList.contains('rel-open')) rel.classList.remove('rel-open');
+      var cyoa = doc.getElementById('cyoa-pn'); if (cyoa && cyoa.classList.contains('cyoa-open')) cyoa.classList.remove('cyoa-open');
+      panel.classList.add('sa-open');
+      loadCurrentChat().then(function (ok) { if (!ok || !panel.classList.contains('sa-open')) return; render(); });
+    }
+    function closePanel() { panel.classList.remove('sa-open'); state.seq++; state.busy = false; state.editing = null; }
+    doc.__storyArchiveClose = closePanel;
+
+    async function togglePanel() {
+      if (panel.classList.contains('sa-open')) { closePanel(); return; }
+      try { await loadCurrentChat(); } catch (e) {}
+      openPanel();
+      var dirty = hasNewMessages();
+      if (state.archive && totalOf(state.archive) > 0 && !dirty && !needRebuild()) return;
+      var mode = String(cfg('rangeMode', 'incremental'));
+      if (dirty || needRebuild() || !state.store) updateArchive(mode === 'incremental' ? false : true);
+    }
+
+    // [PATCH] 气泡操作栏入口 - 2026-09-02
+    function ensureTrigger() {
+      var bars = doc.querySelectorAll('.tav-action-bar');
+      for (var i = 0; i < bars.length; i++) {
+        var bar = bars[i];
+        var natives = bar.querySelectorAll('button:not(.story-tb):not(.rel-tb):not(.cyoa-tb):not(#story-tb):not(#rel-tb):not(#cyoa-tb)');
+        if (!bar.isConnected || natives.length === 0) continue;
+        var btn = bar.querySelector('.story-tb, #story-tb');
+        if (!btn) {
+          btn = doc.createElement('button');
+          btn.type = 'button';
+          btn.className = 'tav-action-bar-button story-tb';
+          btn.textContent = '📜';
+          btn.addEventListener('click', function (e) { e.stopPropagation(); togglePanel(); });
+        }
+        btn.title = t('trigger.title');
+        btn.setAttribute('aria-label', t('trigger.aria'));
+        if (btn !== bar.lastElementChild) bar.appendChild(btn);
+      }
+    }
+    var triggerPending = false; var triggerTimer = null; var triggerFrame = null;
+    function scheduleTrigger() {
+      if (triggerPending) return;
+      triggerPending = true;
+      triggerFrame = requestAnimationFrame(function () { triggerFrame = null; if (disposed) return; triggerPending = false; ensureTrigger(); });
+      if (triggerTimer) clearTimeout(triggerTimer);
+      triggerTimer = setTimeout(function () { triggerTimer = null; if (!disposed) ensureTrigger(); }, 120);
+    }
+    scheduleTrigger();
+    var triggerObserver = new MutationObserver(function (mutations) {
+      for (var i = 0; i < mutations.length; i++) {
+        var target = mutations[i].target;
+        if (target && target.nodeType === 1 && (target.matches('.tav-action-bar') || target.closest('.tav-action-bar'))) { scheduleTrigger(); return; }
+        var nodes = mutations[i].addedNodes;
+        for (var j = 0; j < nodes.length; j++) if (nodes[j].nodeType === 1 && (nodes[j].matches('.tav-action-bar') || nodes[j].querySelector('.tav-action-bar'))) { scheduleTrigger(); return; }
+      }
+    });
+    triggerObserver.observe(doc.body, { childList: true, subtree: true });
+    addCleanup(function () { triggerObserver.disconnect(); if (triggerTimer) clearTimeout(triggerTimer); if (triggerFrame != null) cancelAnimationFrame(triggerFrame); });
+    var triggerFallback = setInterval(ensureTrigger, 5000);
+    addCleanup(function () { clearInterval(triggerFallback); });
+    // [/PATCH]
+
+    // [PATCH] 消息轮询：按频率门槛自动整理 - 2026-09-03
+    pollTimer = setInterval(async function () {
+      if (disposed || state.busy) return;
+      try {
+        var chat = await tavo.chat.current(); if (!chat) return;
+        if (chat.id !== state.chatId) { state.seq++; closePanel(); state.chatId = chat.id; restoreStore(); return; }
+        var open = panel.classList.contains('sa-open');
+        var memoryEnabled = !!cfg('memoryEnabled', true);
+        if (needRebuild()) { updateArchive(true); return; }
+        var count = 0; try { count = await tavo.message.count(); } catch (e) {}
+        var processed = state.processedCount || 0;
+        var pending = count - processed;
+        var rounds = summaryRounds();
+        var threshold = roundsToMessages(rounds);
+        // 面板打开或关闭都遵守同一频率门槛：攒够 N 轮才自动整理
+        if (rounds > 0 && pending >= threshold) {
+          var now = Date.now();
+          if (now - state.lastAutoAt < 4000) return;
+          state.lastAutoAt = now;
+          updateArchive(false);
+          return;
+        }
+      } catch (e) {}
+    }, 4000);
+    addCleanup(function () { clearInterval(pollTimer); });
+    // [/PATCH]
+
+    var pressInside = false;
+    function onPress(e) { pressInside = panel.classList.contains('sa-open') && (panel.contains(e.target) || (e.target && e.target.closest && e.target.closest('.story-tb'))); }
+    doc.addEventListener('pointerdown', onPress, true);
+    addCleanup(function () { doc.removeEventListener('pointerdown', onPress, true); });
+    var outside = function (e) {
+      if (!panel.classList.contains('sa-open')) return;
+      if (pressInside) return;
+      if (panel.contains(e.target) || (e.target && e.target.closest && e.target.closest('.story-tb'))) return;
+      closePanel();
+    }; doc.addEventListener('click', outside); addCleanup(function () { doc.removeEventListener('click', outside); });
+    var unsubscribe = i18n && i18n.onChange ? i18n.onChange(function () { if (panel.classList.contains('sa-open')) render(); }) : null; if (unsubscribe) addCleanup(unsubscribe);
+    addCleanup(function () {
+      state.seq++; if (pollTimer) clearInterval(pollTimer);
+      var buttons = doc.querySelectorAll('.story-tb,#story-tb'); for (var i = 0; i < buttons.length; i++) buttons[i].remove();
+      var st = doc.getElementById('story-archive-style'); if (st) st.remove();
+      if (panel.isConnected) panel.remove();
+    });
+  } catch (e) { console.error('Story archive init:', e); }
+})();
+</script>
